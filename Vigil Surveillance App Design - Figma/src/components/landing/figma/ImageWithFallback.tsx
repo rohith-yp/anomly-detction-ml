@@ -14,11 +14,23 @@ export function ImageWithFallback(props: React.ImgHTMLAttributes<HTMLImageElemen
 
   return didError ? (
     <div
-      className={`inline-block bg-gray-100 text-center align-middle ${className ?? ''}`}
+      className={`inline-block bg-gray-100 text-center align-middle border border-red-400 rounded p-2 ${className ?? ''}`}
       style={style}
     >
-      <div className="flex items-center justify-center w-full h-full">
-        <img src={ERROR_IMG_SRC} alt="Error loading image" {...rest} data-original-url={src} />
+      <div className="flex flex-col items-center justify-center w-full h-full gap-2">
+        <img src={ERROR_IMG_SRC} alt="Error loading image" style={{ maxWidth: 64, maxHeight: 64, margin: '0 auto' }} />
+        <span className="text-xs text-red-600">Image failed to load.</span>
+        {src && (
+          <a
+            href={typeof src === 'string' ? src : '#'}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-xs text-blue-600 underline break-all"
+            style={{ wordBreak: 'break-all' }}
+          >
+            View Image URL
+          </a>
+        )}
       </div>
     </div>
   ) : (

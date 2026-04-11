@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useState, useCallback, useRef } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { Card } from './ui/card';
 import { AnimatedBackgroundBeams } from './AnimatedBackgroundBeams';
@@ -7,8 +7,6 @@ import { Badge } from './ui/badge';
 import {
   Camera,
   AlertCircle,
-  MapPin,
-  BarChart3,
   Settings,
   Users,
   Activity,
@@ -23,6 +21,9 @@ import {
   Sun,
   Moon,
   ChevronDown,
+  Clock3,
+  MapPin,
+  X,
   Wifi,
   WifiOff,
   CalendarDays,
@@ -37,13 +38,9 @@ import { VigilLogo } from './VigilLogo';
 import { DVRCameraGrid } from './DVRCameraGrid';
 import { IncidentsView } from './IncidentsView';
 import { DispatchesView } from './DispatchesView';
-import { AnalyticsView } from './AnalyticsView';
-import { MapView } from './MapView';
 import { CameraManagement } from './CameraManagement';
 import { UserManagement } from './UserManagement';
 import { SystemHealthView } from './SystemHealthView';
-import { AIModelManagement } from './AIModelManagement';
-import { AIFeedbackSection } from './AIFeedbackSection';
 import { NotificationCenter } from './NotificationCenter';
 import { OfficerReports } from './OfficerReports';
 import { AdminReports } from './AdminReports';
@@ -136,7 +133,8 @@ export function ModernSecurityLayout({
       }, 500);
     } catch (e) {
       console.error("Toggle offline failed:", e);
-      setOfflineError('Failed to toggle offline mode. Backend unreachable.');
+      const message = e instanceof Error ? e.message : 'Failed to toggle offline mode.';
+      setOfflineError(message);
     } finally {
       setOfflineLoading(false);
     }
@@ -172,6 +170,10 @@ export function ModernSecurityLayout({
 
   const [selectedIncidentId, setSelectedIncidentId] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [isNotificationsOpen, setIsNotificationsOpen] = useState(false);
+  const [readIncidentIds, setReadIncidentIds] = useState<Set<string>>(new Set());
+  const [hiddenIncidentIds, setHiddenIncidentIds] = useState<Set<string>>(new Set());
+  const notificationPanelRef = useRef<HTMLDivElement | null>(null);
 
   // Only count truly "active" (unhandled) incidents for alerts
   const unhandledIncidents = activeIncidents.filter((i: any) => i.status === 'active');
@@ -209,6 +211,41 @@ export function ModernSecurityLayout({
     setIsModalOpen(true);
   };
 
+  const markIncidentAsRead = useCallback((incidentId: string) => {
+    setReadIncidentIds((prev) => {
+      const next = new Set(prev);
+      next.add(incidentId);
+      return next;
+    });
+  }, []);
+
+  const dismissIncidentNotification = useCallback((incidentId: string) => {
+    setHiddenIncidentIds((prev) => {
+      const next = new Set(prev);
+      next.add(incidentId);
+      return next;
+    });
+    markIncidentAsRead(incidentId);
+  }, [markIncidentAsRead]);
+
+  const handleOpenIncidentFromNotification = useCallback((incidentId: string) => {
+    markIncidentAsRead(incidentId);
+    setIsNotificationsOpen(false);
+    handleIncidentClick(incidentId);
+  }, [markIncidentAsRead]);
+
+  const formatRelativeTime = useCallback((timestamp?: string) => {
+    if (!timestamp) return 'just now';
+    const parsed = Date.parse(timestamp);
+    if (Number.isNaN(parsed)) return 'just now';
+
+    const seconds = Math.max(0, Math.floor((Date.now() - parsed) / 1000));
+    if (seconds < 60) return `${seconds}s ago`;
+    if (seconds < 3600) return `${Math.floor(seconds / 60)}m ago`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)}h ago`;
+    return `${Math.floor(seconds / 86400)}d ago`;
+  }, []);
+
   const handleCloseModal = () => {
     setIsModalOpen(false);
     setSelectedIncidentId(null);
@@ -226,29 +263,50 @@ export function ModernSecurityLayout({
 
   const selectedIncident = incidents.find((inc: any) => inc.id === selectedIncidentId) || null;
 
+  const notificationItems = incidents
+    .filter((inc: any) => inc.status !== 'resolved' && inc.status !== 'dismissed')
+    .filter((inc: any) => !hiddenIncidentIds.has(inc.id))
+    .sort((a: any, b: any) => {
+      const aTs = Date.parse(a.timestamp || '');
+      const bTs = Date.parse(b.timestamp || '');
+      return (Number.isNaN(bTs) ? 0 : bTs) - (Number.isNaN(aTs) ? 0 : aTs);
+    })
+    .slice(0, 12);
+
+  const unreadNotificationCount = notificationItems.filter((inc: any) => !readIncidentIds.has(inc.id)).length;
+
+  useEffect(() => {
+    if (!isNotificationsOpen) return;
+
+    const onClickOutside = (event: MouseEvent) => {
+      if (!notificationPanelRef.current) return;
+      if (!notificationPanelRef.current.contains(event.target as Node)) {
+        setIsNotificationsOpen(false);
+      }
+    };
+
+    document.addEventListener('mousedown', onClickOutside);
+    return () => document.removeEventListener('mousedown', onClickOutside);
+  }, [isNotificationsOpen]);
+
+
   // Navigation items based on role
   const getNavItems = () => {
     const adminItems = [
       { id: 'live', label: 'Live Monitor', icon: Camera, badge: null },
       { id: 'incidents', label: 'Incidents', icon: AlertCircle, badge: activeAlerts },
       { id: 'active-dispatches', label: 'Active Dispatches', icon: Shield, badge: activeDispatches.length },
-      { id: 'map', label: 'Map View', icon: MapPin, badge: null },
-      { id: 'analytics', label: 'Analytics', icon: BarChart3, badge: null },
       { id: 'cameras', label: 'Cameras', icon: Settings, badge: null },
       { id: 'users', label: 'Users', icon: Users, badge: null },
       { id: 'demos', label: 'Demo Requests', icon: CalendarDays, badge: null },
       { id: 'reports', label: 'Reports', icon: FileText, badge: null },
       { id: 'health', label: 'System Health', icon: Activity, badge: null },
-      { id: 'models', label: 'AI Models', icon: Cpu, badge: null },
-      { id: 'feedback', label: 'AI Feedback', icon: Brain, badge: null },
     ];
 
     const officerItems = [
       { id: 'live', label: 'Live Monitor', icon: Camera, badge: null },
       { id: 'incidents', label: 'Active Incidents', icon: AlertCircle, badge: activeAlerts },
       { id: 'active-dispatches', label: 'Active Dispatches', icon: Shield, badge: activeDispatches.length },
-      { id: 'map', label: 'Map View', icon: MapPin, badge: null },
-      { id: 'analytics', label: 'Analytics', icon: BarChart3, badge: null },
       { id: 'reports', label: 'Reports', icon: FileText, badge: null },
     ];
 
@@ -256,7 +314,6 @@ export function ModernSecurityLayout({
       { id: 'live', label: 'Live Monitor', icon: Camera, badge: null },
       { id: 'incidents', label: 'Incidents', icon: AlertCircle, badge: activeAlerts },
       { id: 'my-dispatches', label: 'My Dispatches', icon: Shield, badge: myActiveDispatches.length },
-      { id: 'map', label: 'Map View', icon: MapPin, badge: null },
     ];
 
     if (role === 'admin') return adminItems;
@@ -265,6 +322,13 @@ export function ModernSecurityLayout({
   };
 
   const navItems = getNavItems();
+  const allowedViewIds = navItems.map((item) => item.id);
+
+  useEffect(() => {
+    if (!allowedViewIds.includes(currentView)) {
+      onNavigate('live');
+    }
+  }, [allowedViewIds, currentView, onNavigate]);
 
   const getRoleTitle = () => {
     if (role === 'admin') return 'Command Center';
@@ -398,19 +462,137 @@ export function ModernSecurityLayout({
                   </Button>
 
                   {/* Alerts */}
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    className="relative"
-                    onClick={() => onNavigate('incidents')}
-                  >
-                    <Bell className="w-5 h-5" />
-                    {activeAlerts > 0 && (
-                      <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full w-5 h-5 flex items-center justify-center animate-pulse">
-                        {activeAlerts}
-                      </span>
-                    )}
-                  </Button>
+                  <div className="relative" ref={notificationPanelRef}>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      className="relative"
+                      onClick={() => setIsNotificationsOpen((prev) => !prev)}
+                      aria-label="Open incident notifications"
+                    >
+                      <Bell className="w-5 h-5" />
+                      {unreadNotificationCount > 0 && (
+                        <span className="absolute -top-1 -right-1 bg-red-500 text-white text-xs rounded-full min-w-[20px] h-5 px-1 flex items-center justify-center animate-pulse">
+                          {unreadNotificationCount > 99 ? '99+' : unreadNotificationCount}
+                        </span>
+                      )}
+                    </Button>
+
+                    <AnimatePresence>
+                      {isNotificationsOpen && (
+                        <motion.div
+                          initial={{ opacity: 0, y: -8, scale: 0.98 }}
+                          animate={{ opacity: 1, y: 0, scale: 1 }}
+                          exit={{ opacity: 0, y: -6, scale: 0.98 }}
+                          transition={{ duration: 0.2, ease: 'easeOut' }}
+                          className="absolute right-0 mt-2 w-[360px] sm:w-[400px] rounded-2xl border border-gray-200/70 dark:border-gray-700/60 bg-white/95 dark:bg-[#121826]/95 backdrop-blur-lg shadow-2xl overflow-hidden z-[70]"
+                        >
+                          <div className="px-4 py-3 border-b border-gray-200/70 dark:border-gray-700/60 flex items-center justify-between">
+                            <div>
+                              <p className="text-sm font-semibold text-gray-900 dark:text-white">Incident Notifications</p>
+                              <p className="text-xs text-gray-600 dark:text-gray-400">
+                                {unreadNotificationCount} unread
+                              </p>
+                            </div>
+                            {notificationItems.length > 0 && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-7 px-2 text-xs"
+                                onClick={() => {
+                                  const next = new Set(readIncidentIds);
+                                  notificationItems.forEach((inc: any) => next.add(inc.id));
+                                  setReadIncidentIds(next);
+                                }}
+                              >
+                                Mark all read
+                              </Button>
+                            )}
+                          </div>
+
+                          <div className="max-h-[420px] overflow-y-auto">
+                            {notificationItems.length === 0 ? (
+                              <div className="px-4 py-8 text-center">
+                                <Bell className="w-8 h-8 mx-auto text-gray-400 dark:text-gray-500 mb-2" />
+                                <p className="text-sm text-gray-700 dark:text-gray-300">No new notifications</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">You are all caught up.</p>
+                              </div>
+                            ) : (
+                              <div className="p-2 space-y-2">
+                                {notificationItems.map((inc: any) => {
+                                  const unread = !readIncidentIds.has(inc.id);
+                                  return (
+                                    <button
+                                      key={inc.id}
+                                      onClick={() => handleOpenIncidentFromNotification(inc.id)}
+                                      className={`w-full text-left rounded-xl border p-3 transition-all hover:shadow-md ${unread
+                                        ? 'border-red-300/60 dark:border-red-500/30 bg-red-50/80 dark:bg-red-950/20'
+                                        : 'border-gray-200/70 dark:border-gray-700/60 bg-white/80 dark:bg-[#171f31]/70'
+                                        }`}
+                                    >
+                                      <div className="flex items-start gap-3">
+                                        <div className="mt-0.5 w-8 h-8 rounded-full bg-red-100 dark:bg-red-900/35 flex items-center justify-center">
+                                          <AlertCircle className="w-4 h-4 text-red-600 dark:text-red-400" />
+                                        </div>
+
+                                        <div className="flex-1 min-w-0">
+                                          <div className="flex items-center gap-2">
+                                            <p className="text-sm font-semibold text-red-700 dark:text-red-300 truncate">
+                                              {String(inc.type || 'incident').toUpperCase()} detected
+                                            </p>
+                                            {unread && <span className="w-2 h-2 rounded-full bg-red-500" />}
+                                          </div>
+                                          <p className="text-xs text-gray-700 dark:text-gray-300 mt-0.5 truncate flex items-center gap-1">
+                                            <MapPin className="w-3 h-3" />
+                                            {inc.location || inc.cameraId || 'Unknown location'}
+                                          </p>
+                                          {inc.description && (
+                                            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{inc.description}</p>
+                                          )}
+                                          <div className="flex items-center justify-between mt-2">
+                                            <p className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1">
+                                              <Clock3 className="w-3 h-3" />
+                                              {formatRelativeTime(inc.timestamp)}
+                                            </p>
+                                            <Button
+                                              size="icon"
+                                              variant="ghost"
+                                              className="h-7 w-7 text-gray-500 hover:text-red-600 dark:text-gray-300 dark:hover:text-red-300"
+                                              onClick={(e) => {
+                                                e.stopPropagation();
+                                                dismissIncidentNotification(inc.id);
+                                              }}
+                                              aria-label="Dismiss notification"
+                                            >
+                                              <X className="w-4 h-4" />
+                                            </Button>
+                                          </div>
+                                        </div>
+                                      </div>
+                                    </button>
+                                  );
+                                })}
+                              </div>
+                            )}
+                          </div>
+
+                          <div className="px-4 py-2 border-t border-gray-200/70 dark:border-gray-700/60">
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              className="w-full text-xs"
+                              onClick={() => {
+                                setIsNotificationsOpen(false);
+                                onNavigate('incidents');
+                              }}
+                            >
+                              View all incidents
+                            </Button>
+                          </div>
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+                  </div>
 
                   {/* Quick Panel Toggle */}
                   <Button
@@ -568,15 +750,11 @@ export function ModernSecurityLayout({
                 onIncidentClick={handleIncidentClick}
               />
             )}
-            {currentView === 'analytics' && <AnalyticsView />}
             {currentView === 'users' && <UserManagement />}
             {currentView === 'cameras' && <CameraManagement />}
-            {currentView === 'models' && <AIModelManagement />}
-            {currentView === 'reports' && (role === 'admin' ? <AdminReports /> : <OfficerReports />)}
+            {currentView === 'reports' && (role === 'security' ? <OfficerReports /> : <AdminReports />)}
             {currentView === 'demos' && role === 'admin' && <DemoRequestsTab />}
-            {currentView === 'map' && <MapView />}
             {currentView === 'health' && <SystemHealthView />}
-            {currentView === 'feedback' && <AIFeedbackSection />}
           </main>
 
           {/* Incident Detail Modal */}

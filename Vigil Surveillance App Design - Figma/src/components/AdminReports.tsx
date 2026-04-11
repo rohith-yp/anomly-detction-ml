@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Card, CardContent, CardHeader, CardTitle, CardDescription } from './ui/card';
 import { Button } from './ui/button';
 import { Input } from './ui/input';
@@ -14,22 +14,66 @@ import {
   TrendingUp,
   Users,
   Camera,
-  AlertCircle
+  AlertCircle,
+  RefreshCw,
+  Wifi,
+  WifiOff
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { vigilClasses } from './vigil-theme';
 import { ReportGenerationModal } from './ReportGenerationModal';
+import { ReportViewer } from './ReportViewer';
 
-import { SHARED_REPORTS, Report } from '../data/reportsData';
+import { Report } from '../data/reportsData';
+import { downloadReportFile, fetchReportById, fetchReports } from '../utils/reportsApi';
 
 export function AdminReports() {
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'violence' | 'crash' | 'custom'>('all');
   const [dateRange, setDateRange] = useState('last-30-days');
-  const [reports, setReports] = useState<Report[]>(SHARED_REPORTS);
+  const [reports, setReports] = useState<Report[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [backendConnected, setBackendConnected] = useState(true);
+  const [lastSuccessAt, setLastSuccessAt] = useState<string | null>(null);
 
   // Modal State
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [viewerOpen, setViewerOpen] = useState(false);
+  const [viewedReport, setViewedReport] = useState<Report | null>(null);
+  const [viewedReportData, setViewedReportData] = useState<Record<string, unknown> | null>(null);
+  const [isLoadingReportData, setIsLoadingReportData] = useState(false);
+
+  const loadReports = async (showFailureToast = false) => {
+    setIsLoading(true);
+    try {
+      const realReports = await fetchReports();
+      setReports(realReports);
+      setBackendConnected(true);
+      setLastSuccessAt(new Date().toLocaleTimeString());
+    } catch (error) {
+      console.error('Failed to fetch reports from backend', error);
+      setBackendConnected(false);
+      if (showFailureToast) {
+        toast.error('Reports API unavailable.');
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let mounted = true;
+
+    const safeLoad = async () => {
+      if (!mounted) return;
+      await loadReports(false);
+    };
+
+    safeLoad();
+    return () => {
+      mounted = false;
+    };
+  }, []);
 
   const stats = [
     { label: 'Total Reports', value: reports.length.toString(), icon: FileText, color: 'text-blue-400' },
@@ -54,12 +98,39 @@ export function AdminReports() {
     toast.success("Report deleted permanently");
   };
 
-  const handleDownload = (title: string) => {
-    toast.success(`Downloading ${title}...`);
+  const handleDownload = async (report: Report) => {
+    try {
+      const blob = await downloadReportFile(report.id);
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement('a');
+      link.href = url;
+      const ext = (report.format || 'json').toLowerCase();
+      link.download = `${report.id}.${ext === 'xlsx' ? 'xls' : ext}`;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      URL.revokeObjectURL(url);
+      toast.success(`Downloaded ${report.title}`);
+    } catch (error) {
+      console.error('Download failed', error);
+      toast.error('Failed to download report');
+    }
   };
 
-  const handleView = (title: string) => {
-    toast.info(`Opening ${title} preview...`);
+  const handleView = async (report: Report) => {
+    setViewedReport(report);
+    setViewerOpen(true);
+    setIsLoadingReportData(true);
+    try {
+      const data = await fetchReportById(report.id);
+      setViewedReportData(data);
+    } catch (error) {
+      console.error('View failed', error);
+      toast.error('Failed to open report');
+      setViewedReportData(null);
+    } finally {
+      setIsLoadingReportData(false);
+    }
   };
 
   const getTypeColor = (type: string) => {
@@ -99,27 +170,56 @@ export function AdminReports() {
         isOpen={isModalOpen}
         onClose={() => setIsModalOpen(false)}
         role="admin"
-        defaultTab="general"
+        defaultTab="incidents"
         onGenerate={handleReportGenerated}
+      />
+
+      {/* Report Viewer Modal */}
+      <ReportViewer
+        isOpen={viewerOpen}
+        onClose={() => setViewerOpen(false)}
+        report={viewedReport}
+        data={viewedReportData}
+        isLoading={isLoadingReportData}
       />
 
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
           <h2 className={`text-2xl font-bold ${vigilClasses.textPrimary}`}>
-            Admin Reports Management
+            Reports Management
           </h2>
           <p className={vigilClasses.textMuted}>
             View, generate, and manage all system reports with advanced filtering
           </p>
+          <div className="mt-2 flex items-center gap-3 text-xs">
+            <span className={`inline-flex items-center gap-1.5 ${backendConnected ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
+              {backendConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+              {backendConnected ? 'Reports API Connected' : 'Reports API Degraded'}
+            </span>
+            <span className={vigilClasses.textMuted}>
+              Last sync: {lastSuccessAt || 'Not synced yet'}
+            </span>
+          </div>
         </div>
-        <Button
-          className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-gray-900 dark:text-white"
-          onClick={handleGenerateReport}
-        >
-          <FileText className="w-4 h-4 mr-2" />
-          Generate New Report
-        </Button>
+        <div className="flex items-center gap-2">
+          <Button
+            variant="outline"
+            onClick={() => loadReports(true)}
+            disabled={isLoading}
+            className="gap-2"
+          >
+            <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+            Retry Sync
+          </Button>
+          <Button
+            className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-gray-900 dark:text-white"
+            onClick={handleGenerateReport}
+          >
+            <FileText className="w-4 h-4 mr-2" />
+            Generate New Report
+          </Button>
+        </div>
       </div>
 
       {/* Stats Cards */}
@@ -249,7 +349,7 @@ export function AdminReports() {
                     size="sm"
                     variant="outline"
                     className="border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10"
-                    onClick={() => handleView(report.title)}
+                    onClick={() => handleView(report)}
                   >
                     <Eye className="w-4 h-4 mr-1" />
                     View
@@ -258,7 +358,7 @@ export function AdminReports() {
                     size="sm"
                     className="bg-green-600 hover:bg-green-700 text-gray-900 dark:text-white"
                     disabled={report.status === 'processing'}
-                    onClick={() => handleDownload(report.title)}
+                    onClick={() => handleDownload(report)}
                   >
                     <Download className="w-4 h-4 mr-1" />
                     Download
@@ -278,6 +378,14 @@ export function AdminReports() {
           </Card>
         ))}
       </div>
+
+      {isLoading && (
+        <Card className={vigilClasses.card}>
+          <CardContent className="p-4 text-center">
+            <p className={vigilClasses.textMuted}>Loading reports from backend...</p>
+          </CardContent>
+        </Card>
+      )}
 
       {filteredReports.length === 0 && (
         <Card className={vigilClasses.card}>

@@ -30,12 +30,13 @@ import {
     FileSpreadsheet
 } from 'lucide-react';
 import { toast } from 'sonner';
+import { saveReport } from '../utils/reportsApi';
 
 interface ReportGenerationModalProps {
     isOpen: boolean;
     onClose: () => void;
     role: 'admin' | 'officer';
-    defaultTab?: 'general' | 'incidents' | 'analytics' | 'cameras' | 'performance';
+    defaultTab?: 'incidents' | 'analytics' | 'cameras';
     onGenerate: (report: any) => void;
 }
 
@@ -43,7 +44,7 @@ export function ReportGenerationModal({
     isOpen,
     onClose,
     role,
-    defaultTab = 'general',
+    defaultTab = 'incidents',
     onGenerate
 }: ReportGenerationModalProps) {
     const [activeTab, setActiveTab] = useState(defaultTab);
@@ -67,54 +68,63 @@ export function ReportGenerationModal({
         }
     }, [isOpen, defaultTab]);
 
-    const handleGenerate = () => {
+    const handleGenerate = async () => {
         if (!reportName.trim()) {
             toast.error("Please enter a report name");
             return;
         }
 
         setIsGenerating(true);
-        // Simulate generation delay
-        setTimeout(() => {
-            setIsGenerating(false);
+        try {
+            if (!['incidents', 'analytics', 'cameras'].includes(activeTab)) {
+                toast.error('Only incidents, analytics, and cameras reports can be generated');
+                return;
+            }
 
-            // Create new report object
-            const newReport = {
-                id: `RPT-${new Date().getFullYear()}-${Math.floor(Math.random() * 1000).toString().padStart(3, '0')}`,
-                title: reportName,
-                type: activeTab === 'general' ? 'custom' : activeTab,
-                status: 'completed',
-                generatedDate: new Date().toISOString().replace('T', ' ').slice(0, 16),
+            const reportData: Record<string, unknown> = {
+                role,
+                dateRange,
+                includeCharts,
+                includeRawData,
                 generatedBy: role === 'admin' ? 'Admin' : 'Officer',
-                size: (Math.random() * 5 + 1).toFixed(1) + ' MB',
-                format: format.toUpperCase(),
-                incidentsCount: Math.floor(Math.random() * 100),
-                camerasCount: Math.floor(Math.random() * 50) + 10
+                tab: activeTab,
+                generatedAt: new Date().toISOString(),
             };
 
-            onGenerate(newReport);
+            const generated = await saveReport({
+                name: reportName,
+                type: activeTab,
+                format,
+                data: reportData,
+            });
+
+            onGenerate(generated);
             onClose();
-            toast.success(`${format.toUpperCase()} Report "${reportName}" generated successfully`);
-        }, 2000);
+            toast.success(`${generated.format} report "${reportName}" generated successfully`);
+        } catch (error) {
+            console.error('Failed to generate report', error);
+            toast.error('Failed to generate report from backend');
+        } finally {
+            setIsGenerating(false);
+        }
     };
 
     return (
         <Dialog open={isOpen} onOpenChange={(open: boolean) => !open && onClose()}>
-            <DialogContent className="sm:max-w-[380px] bg-card text-card-foreground border-border">
+            <DialogContent className="sm:max-w-[560px] lg:max-w-[640px] max-h-[90vh] overflow-y-auto bg-card text-card-foreground border-border">
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-xl">
                         <FileText className="w-5 h-5 text-amber-500" />
                         Generate New Report
                     </DialogTitle>
                     <DialogDescription>
-                        Configure parameters and generate comprehensive system reports.
+                        Configure parameters and generate database-backed incident, analytics, or camera reports.
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="py-4">
                     <Tabs defaultValue={activeTab} value={activeTab} onValueChange={(val: string) => setActiveTab(val as any)} className="w-full">
-                        <TabsList className="grid grid-cols-4 mb-2">
-                            <TabsTrigger value="general">General</TabsTrigger>
+                        <TabsList className="grid grid-cols-3 mb-2">
                             <TabsTrigger value="incidents">Incidents</TabsTrigger>
                             <TabsTrigger value="analytics">Analytics</TabsTrigger>
                             <TabsTrigger value="cameras">Cameras</TabsTrigger>
@@ -167,8 +177,8 @@ export function ReportGenerationModal({
                                             <FileSpreadsheet className="w-4 h-4 mr-1.5" /> CSV
                                         </button>
                                         <button
-                                            className={`flex-1 flex items-center justify-center text-sm py-1.5 rounded-sm transition-all ${format === 'excel' ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:bg-background/50'}`}
-                                            onClick={() => setFormat('excel')}
+                                            className={`flex-1 flex items-center justify-center text-sm py-1.5 rounded-sm transition-all ${format === 'xls' ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:bg-background/50'}`}
+                                            onClick={() => setFormat('xls')}
                                         >
                                             <FileSpreadsheet className="w-4 h-4 mr-1.5" /> XLS
                                         </button>
@@ -178,19 +188,7 @@ export function ReportGenerationModal({
                         </div>
 
                         {/* Tab Specific Content */}
-                        <div className="mt-4 bg-muted/30 p-4 rounded-lg border border-border/50">
-                            <TabsContent value="general" className="mt-0">
-                                <div className="space-y-3">
-                                    <h4 className="text-sm font-medium flex items-center gap-2">
-                                        <FileText className="w-4 h-4 text-blue-500" />
-                                        General Report Summary
-                                    </h4>
-                                    <p className="text-xs text-muted-foreground">
-                                        Aggregated overview of system activity, including high-level incident counts, camera status summaries, and user activity logs. Best for daily briefings.
-                                    </p>
-                                </div>
-                            </TabsContent>
-
+                        <div className="mt-4 bg-muted/30 p-4 rounded-lg border border-border/50 min-h-[220px]">
                             <TabsContent value="incidents" className="mt-0">
                                 <div className="space-y-3">
                                     <h4 className="text-sm font-medium flex items-center gap-2">
@@ -214,7 +212,7 @@ export function ReportGenerationModal({
                                 <div className="space-y-3">
                                     <h4 className="text-sm font-medium flex items-center gap-2">
                                         <BarChart3 className="w-4 h-4 text-amber-500" />
-                                        Performance Analytics
+                                        Analytics Overview
                                     </h4>
                                     <div className="grid gap-2">
                                         <div className="flex items-center space-x-2">

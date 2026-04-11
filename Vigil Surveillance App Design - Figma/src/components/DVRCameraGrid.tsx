@@ -352,6 +352,7 @@ export function DVRCameraGrid({ role }: DVRCameraGridProps) {
                 {/* Video Feed or Camera Icon */}
                 {currentStatus === 'online' && !offlineMode && camera.videoUrl ? (
                   <video
+                    key={camera.videoUrl}
                     src={camera.videoUrl}
                     className={`absolute inset-0 w-full h-full object-cover`}
                     autoPlay

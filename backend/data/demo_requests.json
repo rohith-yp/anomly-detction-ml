@@ -1,0 +1,30 @@
+[
+  {
+    "id": "6f909e75-50b8-4ca9-9b66-5246164a719c",
+    "fullName": "test",
+    "email": "test@test",
+    "phone": "test",
+    "organization": "test",
+    "role": "other",
+    "cameras": "1-10",
+    "message": "test",
+    "status": "pending",
+    "created_at": "2026-04-11T00:00:22.748268",
+    "created_at_human": "2026-04-11 00:00",
+    "updated_at": null
+  },
+  {
+    "id": "26ef3916-b05c-4dfb-bfb8-ab0ddd97774a",
+    "fullName": "New Scheduling Test",
+    "email": "test@test.com",
+    "phone": "123",
+    "organization": "Test Org",
+    "role": "admin",
+    "cameras": "1-10",
+    "message": "Looking forward to the demo.",
+    "status": "completed",
+    "created_at": "2026-04-10T23:41:15.738377",
+    "created_at_human": "2026-04-10 23:41",
+    "updated_at": "2026-04-10 23:46"
+  }
+]

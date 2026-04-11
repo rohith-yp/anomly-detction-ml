@@ -1,28 +1,34 @@
 import { useState, useEffect } from 'react';
 import { Activity, Database, Wifi, Video, ChevronUp, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
+import { useLiveStatus } from '../hooks/useLiveStatus';
 
 interface SystemStatus {
   apiStatus: 'healthy' | 'degraded' | 'down';
   apiResponseTime: number;
   databaseStatus: 'connected' | 'disconnected';
   systemUptime: string;
-  activeCameras: number;
-  totalCameras: number;
 }
 
 export default function StatusWidget() {
   const [isExpanded, setIsExpanded] = useState(false);
+  const { cameraStatuses, offlineMode } = useLiveStatus();
+  
   const [status, setStatus] = useState<SystemStatus>({
     apiStatus: 'healthy',
-    apiResponseTime: 0,
+    apiResponseTime: 42,
     databaseStatus: 'connected',
     systemUptime: '0h 0m',
-    activeCameras: 0,
-    totalCameras: 6,
   });
 
-  // Simulate system status (no backend)
+  // Calculate live camera stats
+  const totalCameras = cameraStatuses.size || 12;
+  let activeCameras = 0;
+  cameraStatuses.forEach((cam) => {
+    if (cam.status === 'online') activeCameras++;
+  });
+
+  // Simulate minimal system stats if offline
   useEffect(() => {
     const startTime = Date.now();
 
@@ -31,30 +37,20 @@ export default function StatusWidget() {
       const hours = Math.floor(uptimeMs / (1000 * 60 * 60));
       const minutes = Math.floor((uptimeMs % (1000 * 60 * 60)) / (1000 * 60));
       
-      // Simulate varying response times
-      const responseTime = Math.floor(Math.random() * 300) + 100; // 100-400ms
-      
-      // Simulate camera count
-      const activeCameras = Math.floor(Math.random() * 2) + 5; // 5-6 active cameras
+      const responseTime = offlineMode ? 0 : Math.floor(Math.random() * 50) + 20;
 
       setStatus({
-        apiStatus: responseTime < 500 ? 'healthy' : responseTime < 1500 ? 'degraded' : 'down',
+        apiStatus: offlineMode ? 'down' : 'healthy',
         apiResponseTime: responseTime,
-        databaseStatus: 'connected',
+        databaseStatus: offlineMode ? 'disconnected' : 'connected',
         systemUptime: `${hours}h ${minutes}m`,
-        activeCameras,
-        totalCameras: 6,
       });
     };
 
-    // Initial update
     updateStatus();
-
-    // Update every 5 seconds
     const interval = setInterval(updateStatus, 5000);
-
     return () => clearInterval(interval);
-  }, []);
+  }, [offlineMode]);
 
   const getStatusColor = () => {
     switch (status.apiStatus) {
@@ -153,7 +149,7 @@ export default function StatusWidget() {
                     <span className="text-sm text-[var(--vigil-text-secondary)]">Cameras</span>
                   </div>
                   <span className="text-sm font-medium text-gray-900 dark:text-white">
-                    {status.activeCameras}/{status.totalCameras}
+                    {activeCameras}/{totalCameras}
                   </span>
                 </div>
 

@@ -6,6 +6,8 @@ interface UseCasesProps {
   theme: 'light' | 'dark';
 }
 
+import { useState } from 'react';
+
 export function UseCases({ theme }: UseCasesProps) {
   // Parallax scrolling effect for background
   const { scrollY } = useScroll();
@@ -55,8 +57,11 @@ export function UseCases({ theme }: UseCasesProps) {
     }
   ];
 
+  const [showDiagram, setShowDiagram] = useState(false);
+
   return (
     <section 
+      id="use-cases"
       className={`relative py-24 px-4 sm:px-6 lg:px-8 overflow-hidden ${
         theme === 'dark' ? 'bg-[#050505]' : 'bg-gray-50'
       }`}
@@ -70,7 +75,7 @@ export function UseCases({ theme }: UseCasesProps) {
           <ImageWithFallback
             src="https://images.unsplash.com/photo-1711733654648-8bef15e30e94?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjY3R2JTIwY2FtZXJhJTIwbmlnaHR8ZW58MXx8fHwxNzY4NDA0MzczfDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral"
             alt="CCTV Camera Night Vision"
-            className="w-full h-full object-cover scale-110"
+            className="w-full h-full object-cover"
           />
           
           {/* Gradient overlays */}
@@ -103,7 +108,35 @@ export function UseCases({ theme }: UseCasesProps) {
           }`}>
             VIGIL adapts to your unique security and operational needs
           </p>
+          <button
+            onClick={() => setShowDiagram(true)}
+            className="mt-6 px-6 py-3 bg-[#06b6d4] text-white rounded-lg shadow hover:bg-[#0ea5e9] transition-colors"
+          >
+            View System Use Case Diagram
+          </button>
         </motion.div>
+
+        {/* Modal for diagram */}
+        {showDiagram && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-70">
+            <div className="bg-white rounded-lg shadow-lg max-w-4xl w-full p-6 relative">
+              <button
+                onClick={() => setShowDiagram(false)}
+                className="absolute top-2 right-2 text-gray-600 hover:text-red-500 text-2xl font-bold"
+                aria-label="Close"
+              >
+                ×
+              </button>
+              <h3 className="text-xl font-semibold mb-4 text-center">AI-Powered Surveillance System - Use Case Diagram</h3>
+              <img
+                src="/ai-surveillance-usecase-diagram.png"
+                alt="AI-Powered Surveillance System Use Case Diagram"
+                className="w-full h-auto rounded border"
+                style={{ maxHeight: '70vh', objectFit: 'contain' }}
+              />
+            </div>
+          </div>
+        )}
 
         {/* Grid */}
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">

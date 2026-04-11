@@ -14,7 +14,7 @@ import { AnimatedBackgroundBeams } from './AnimatedBackgroundBeams';
 type UserRole = 'admin' | 'officer' | 'security';
 
 interface LoginScreenProps {
-  onLogin: (role: UserRole) => void;
+  onLogin: (role: UserRole, userName?: string) => void;
 }
 
 export function LoginScreen({ onLogin }: LoginScreenProps) {
@@ -23,11 +23,16 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
     officer: 'officer@vigil.com',
     security: 'security@vigil.com',
   };
-  const [roleTab, setRoleTab] = useState<UserRole>('admin');
-  const [email, setEmail] = useState(defaultEmails['admin']);
+  const [roleTab, setRoleTab] = useState<UserRole>('officer');
+  const [email, setEmail] = useState(defaultEmails['officer']);
   const [password, setPassword] = useState('');
   const { theme } = useTheme();
   const [modal, setModal] = useState<null | 'about' | 'help' | 'more'>(null);
+  
+  const [isSignUpToggle, setIsSignUpToggle] = useState(false);
+  const [signupName, setSignupName] = useState('');
+  const [signupPhone, setSignupPhone] = useState('');
+  const [signupConfirmPassword, setSignupConfirmPassword] = useState('');
 
   // When roleTab changes, auto-fill email
 
@@ -35,6 +40,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
     setRoleTab(role);
     setEmail(defaultEmails[role]);
     setPassword('');
+    setSignupConfirmPassword('');
   };
 
   const handleLogin = async (role: UserRole) => {
@@ -43,7 +49,7 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
       return;
     }
     // Fix ImportMeta typing for Vite
-    const apiUrl = (import.meta as ImportMeta & { env: { VITE_API_URL?: string } }).env.VITE_API_URL || 'http://localhost:5000';
+    const apiUrl = (import.meta as ImportMeta & { env: { VITE_API_URL?: string } }).env.VITE_API_URL || '';
     try {
       const response = await fetch(`${apiUrl}/auth/login`, {
         method: 'POST',
@@ -54,9 +60,11 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
       if (response.ok && data.token) {
         localStorage.setItem('authToken', data.token);
         localStorage.setItem('userRole', data.role || role);
+        if (data.user) {
+          localStorage.setItem('userName', data.user);
+        }
         toast.success(`Logged in as ${data.role || role}`);
-        onLogin(data.role || role);
-        // loggedIn variable is not defined or used, remove this line
+        onLogin(data.role || role, data.user || undefined);
       } else {
         toast.error(data.message || 'Login failed');
       }
@@ -66,8 +74,70 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
       localStorage.setItem('authToken', 'OFFLINE');
       localStorage.setItem('userRole', role);
       localStorage.setItem('offlineMode', 'true');
+      const offlineName = role === 'admin' ? 'Admin User' : role === 'officer' ? 'Officer User' : 'Security User';
+      localStorage.setItem('userName', offlineName);
       toast.warning(`Backend unreachable: ${(error as Error).message}. Logged in as OFFLINE mode.`);
-      onLogin(role);
+      onLogin(role, offlineName);
+    }
+  };
+
+  const handleSignup = async (role: UserRole) => {
+    if (role === 'admin') return;
+    const normalizedEmail = email.trim().toLowerCase();
+    const normalizedPassword = password.trim();
+    const normalizedConfirmPassword = signupConfirmPassword.trim();
+    const normalizedName = signupName.trim();
+
+    if (!normalizedEmail || !normalizedPassword || !normalizedConfirmPassword || !normalizedName) {
+      toast.error('Please enter name, email and password');
+      return;
+    }
+
+    if (normalizedPassword.length < 6) {
+      toast.error('Password must be at least 6 characters');
+      return;
+    }
+
+    if (normalizedPassword !== normalizedConfirmPassword) {
+      toast.error('Passwords do not match');
+      return;
+    }
+
+    const apiUrl = (import.meta as ImportMeta & { env: { VITE_API_URL?: string } }).env.VITE_API_URL || '';
+    try {
+      const response = await fetch(`${apiUrl}/auth/register`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email: normalizedEmail, password: normalizedPassword, role, name: normalizedName, phone: signupPhone.trim() })
+      });
+      const data = await response.json();
+      if (response.ok) {
+        const loginResponse = await fetch(`${apiUrl}/auth/login`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ email: normalizedEmail, password: normalizedPassword, role })
+        });
+        const loginData = await loginResponse.json();
+        if (loginResponse.ok && loginData.token) {
+          localStorage.setItem('authToken', loginData.token);
+          localStorage.setItem('userRole', loginData.role || role);
+          if (loginData.user) {
+            localStorage.setItem('userName', loginData.user);
+          }
+          toast.success(`Account created and signed in as ${loginData.role || role}`);
+          onLogin(loginData.role || role, loginData.user || normalizedName);
+          return;
+        }
+
+        toast.success('Account created successfully. Please sign in.');
+        setIsSignUpToggle(false);
+        setPassword('');
+        setSignupConfirmPassword('');
+      } else {
+        toast.error(data.error || 'Signup failed');
+      }
+    } catch (error) {
+      toast.error('Network error during signup');
     }
   };
 
@@ -91,57 +161,102 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
 
           <Card className="border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-[#13182b]/80 backdrop-blur-xl shadow-2xl">
             <CardHeader>
-              <CardTitle className="text-gray-900 dark:text-white text-2xl md:text-3xl font-bold text-center w-full">Sign In</CardTitle>
-              <CardDescription className="text-center w-full">Choose your role and sign in to continue</CardDescription>
+              <CardTitle className="text-gray-900 dark:text-white text-2xl md:text-3xl font-bold text-center w-full">{isSignUpToggle ? 'Sign Up' : 'Sign In'}</CardTitle>
+              <CardDescription className="text-center w-full">{isSignUpToggle ? 'Create a new account' : 'Choose your role and sign in to continue'}</CardDescription>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue="admin" value={roleTab} onValueChange={handleTabChange} className="w-full">
-                <TabsList className="grid w-full grid-cols-3 bg-gray-100 dark:bg-[#0a0e1a]">
-                  <TabsTrigger value="admin" className="data-[state=active]:bg-blue-500 dark:data-[state=active]:bg-cyan-500 data-[state=active]:text-white">
-                    Admin
-                  </TabsTrigger>
+              <Tabs defaultValue="officer" value={roleTab} onValueChange={handleTabChange} className="w-full">
+                <TabsList className={`grid w-full ${isSignUpToggle ? 'grid-cols-2' : 'grid-cols-3'} bg-gray-100 dark:bg-[#0a0e1a]`}>
                   <TabsTrigger value="officer" className="data-[state=active]:bg-blue-500 dark:data-[state=active]:bg-cyan-500 data-[state=active]:text-white">
                     Officer
                   </TabsTrigger>
                   <TabsTrigger value="security" className="data-[state=active]:bg-blue-500 dark:data-[state=active]:bg-cyan-500 data-[state=active]:text-white">
                     Security
                   </TabsTrigger>
+                  {!isSignUpToggle && (
+                    <TabsTrigger value="admin" className="data-[state=active]:bg-blue-500 dark:data-[state=active]:bg-cyan-500 data-[state=active]:text-white">
+                      Admin
+                    </TabsTrigger>
+                  )}
                 </TabsList>
 
                 <TabsContent value="admin" className="space-y-4">
-                  <LoginForm
-                    role="admin"
-                    icon={<Shield className="w-5 h-5" />}
-                    email={email}
-                    password={password}
-                    onEmailChange={setEmail}
-                    onPasswordChange={setPassword}
-                    onSubmit={() => handleLogin('admin')}
-                  />
+                  {isSignUpToggle && roleTab === 'admin' ? (
+                    <div className="text-center text-red-500 py-4 font-medium">
+                      Admin accounts cannot be created via public sign up. Please contact an existing administrator.
+                    </div>
+                  ) : (
+                    <LoginForm
+                      role="admin"
+                      isSignUp={isSignUpToggle}
+                      name={signupName}
+                      phone={signupPhone}
+                      onNameChange={setSignupName}
+                      onPhoneChange={setSignupPhone}
+                      confirmPassword={signupConfirmPassword}
+                      onConfirmPasswordChange={setSignupConfirmPassword}
+                      icon={<Shield className="w-5 h-5" />}
+                      email={email}
+                      password={password}
+                      onEmailChange={setEmail}
+                      onPasswordChange={setPassword}
+                      onSubmit={() => isSignUpToggle ? handleSignup('admin') : handleLogin('admin')}
+                    />
+                  )}
                 </TabsContent>
                 <TabsContent value="officer" className="space-y-4">
                   <LoginForm
                     role="officer"
+                    isSignUp={isSignUpToggle}
+                    name={signupName}
+                    phone={signupPhone}
+                    onNameChange={setSignupName}
+                    onPhoneChange={setSignupPhone}
+                    confirmPassword={signupConfirmPassword}
+                    onConfirmPasswordChange={setSignupConfirmPassword}
                     icon={<Eye className="w-5 h-5" />}
                     email={email}
                     password={password}
                     onEmailChange={setEmail}
                     onPasswordChange={setPassword}
-                    onSubmit={() => handleLogin('officer')}
+                    onSubmit={() => isSignUpToggle ? handleSignup('officer') : handleLogin('officer')}
                   />
                 </TabsContent>
                 <TabsContent value="security" className="space-y-4">
                   <LoginForm
                     role="security"
+                    isSignUp={isSignUpToggle}
+                    name={signupName}
+                    phone={signupPhone}
+                    onNameChange={setSignupName}
+                    onPhoneChange={setSignupPhone}
+                    confirmPassword={signupConfirmPassword}
+                    onConfirmPasswordChange={setSignupConfirmPassword}
                     icon={<Lock className="w-5 h-5" />}
                     email={email}
                     password={password}
                     onEmailChange={setEmail}
                     onPasswordChange={setPassword}
-                    onSubmit={() => handleLogin('security')}
+                    onSubmit={() => isSignUpToggle ? handleSignup('security') : handleLogin('security')}
                   />
                 </TabsContent>
               </Tabs>
+              <div className="mt-4 text-center">
+                <button
+                  type="button"
+                  className="text-sm border-none bg-transparent hover:underline text-blue-500 dark:text-cyan-400 focus:outline-none cursor-pointer p-0"
+                  onClick={() => {
+                    const newToggleState = !isSignUpToggle;
+                    setIsSignUpToggle(newToggleState);
+                    setSignupConfirmPassword('');
+                    if (newToggleState && roleTab === 'admin') {
+                      handleTabChange('officer');
+                    }
+                  }}
+                >
+                  {isSignUpToggle ? 'Already have an account? Sign In' : "Don't have an account? Sign Up"}
+                </button>
+              </div>
             </CardContent>
           </Card>
 
@@ -225,12 +340,19 @@ interface LoginFormProps {
   icon: React.ReactNode;
   email: string;
   password: string;
+  confirmPassword?: string;
+  isSignUp?: boolean;
+  name?: string;
+  phone?: string;
+  onNameChange?: (value: string) => void;
+  onPhoneChange?: (value: string) => void;
+  onConfirmPasswordChange?: (value: string) => void;
   onEmailChange: (value: string) => void;
   onPasswordChange: (value: string) => void;
   onSubmit: () => void;
 }
 
-function LoginForm({ role, icon, email, password, onEmailChange, onPasswordChange, onSubmit }: LoginFormProps) {
+function LoginForm({ role, icon, email, password, confirmPassword, isSignUp, name, phone, onNameChange, onPhoneChange, onConfirmPasswordChange, onEmailChange, onPasswordChange, onSubmit }: LoginFormProps) {
   return (
     <form
       onSubmit={(e) => {
@@ -241,8 +363,24 @@ function LoginForm({ role, icon, email, password, onEmailChange, onPasswordChang
     >
       <div className="flex items-center gap-2 text-blue-500 dark:text-cyan-400 mb-4">
         {icon}
-        <span className="capitalize">Sign in as {role}</span>
+        <span className="capitalize">{isSignUp ? `Sign up as ${role}` : `Sign in as ${role}`}</span>
       </div>
+
+      {isSignUp && (
+        <div className="space-y-2">
+          <Label htmlFor={`name-${role}`} className="text-gray-700 dark:text-gray-300">
+            Full Name
+          </Label>
+          <Input
+            id={`name-${role}`}
+            type="text"
+            placeholder="John Doe"
+            value={name || ''}
+            onChange={(e) => onNameChange?.(e.target.value)}
+            className="bg-gray-50 dark:bg-[#0a0e1a] border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500"
+          />
+        </div>
+      )}
 
       <div className="space-y-2">
         <Label htmlFor={`email-${role}`} className="text-gray-700 dark:text-gray-300">
@@ -260,20 +398,52 @@ function LoginForm({ role, icon, email, password, onEmailChange, onPasswordChang
 
       <div className="space-y-2">
         <Label htmlFor={`password-${role}`} className="text-gray-700 dark:text-gray-300">
-          Password
+          {isSignUp ? 'Create Password' : 'Password'}
         </Label>
         <Input
           id={`password-${role}`}
           type="password"
-          placeholder="Enter your password"
+          placeholder={isSignUp ? 'Create a password (min 6 characters)' : 'Enter your password'}
           value={password}
           onChange={(e) => onPasswordChange(e.target.value)}
           className="bg-gray-50 dark:bg-[#0a0e1a] border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500"
         />
       </div>
 
+      {isSignUp && (
+        <div className="space-y-2">
+          <Label htmlFor={`confirm-password-${role}`} className="text-gray-700 dark:text-gray-300">
+            Confirm Password
+          </Label>
+          <Input
+            id={`confirm-password-${role}`}
+            type="password"
+            placeholder="Re-enter your password"
+            value={confirmPassword || ''}
+            onChange={(e) => onConfirmPasswordChange?.(e.target.value)}
+            className="bg-gray-50 dark:bg-[#0a0e1a] border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500"
+          />
+        </div>
+      )}
+
+      {isSignUp && (
+        <div className="space-y-2">
+          <Label htmlFor={`phone-${role}`} className="text-gray-700 dark:text-gray-300">
+            Phone
+          </Label>
+          <Input
+            id={`phone-${role}`}
+            type="tel"
+            placeholder="Phone number"
+            value={phone || ''}
+            onChange={(e) => onPhoneChange?.(e.target.value)}
+            className="bg-gray-50 dark:bg-[#0a0e1a] border-gray-300 dark:border-gray-700 text-gray-900 dark:text-white placeholder:text-gray-400 dark:placeholder:text-gray-500"
+          />
+        </div>
+      )}
+
       <Button type="submit" className="w-full bg-blue-500 hover:bg-blue-600 dark:bg-cyan-500 dark:hover:bg-cyan-600 text-white">
-        Sign In
+        {isSignUp ? 'Sign Up' : 'Sign In'}
       </Button>
     </form>
   );

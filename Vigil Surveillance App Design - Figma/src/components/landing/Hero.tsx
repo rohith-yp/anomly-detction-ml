@@ -25,28 +25,32 @@ export function Hero({ theme, onBookDemo }: HeroProps) {
     <section className={`relative min-h-[200vh] flex items-start justify-center px-4 sm:px-6 lg:px-8 pt-24 pb-16 overflow-hidden ${
       theme === 'dark' ? 'bg-[#050505]' : 'bg-[#0a0a0a]'
     }`}>
-      {/* Parallax Background Image - Apple-style - Extended height */}
+      {/* Video Background with fallback */}
       <motion.div 
         style={{ y, opacity: backgroundOpacity }}
         className="fixed inset-0 z-0 w-full h-screen"
       >
         <div className="relative w-full h-full">
-          <ImageWithFallback
-            src="https://images.unsplash.com/photo-1708807472445-d33589e6b090?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzdXJ2ZWlsbGFuY2UlMjBjb250cm9sJTIwcm9vbSUyMG1vbml0b3JzfGVufDF8fHx8MTc2ODQwMzIxOHww&ixlib=rb-4.1.0&q=80&w=1080"
-            alt="Modern Surveillance System"
-            className="w-full h-full object-cover scale-110"
-          />
-          
+          <video
+            autoPlay
+            loop
+            muted
+            playsInline
+            className="w-full h-full object-cover absolute inset-0"
+            poster="https://images.unsplash.com/photo-1708807472445-d33589e6b090?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzdXJ2ZWlsbGFuY2UlMjBjb250cm9sJTIwcm9vbSUyMG1vbml0b3JzfGVufDF8fHx8MTc2ODQwMzIxOHww&ixlib=rb-4.1.0&q=80&w=1080"
+            style={{ zIndex: 0 }}
+          >
+            <source src="/hero-bg-demo.mp4" type="video/mp4" />
+            {/* fallback image if video fails */}
+          </video>
           {/* Gradient overlays - More visible background */}
           <div className={`absolute inset-0 ${
             theme === 'dark' 
               ? 'bg-gradient-to-b from-[#050505]/60 via-[#050505]/70 to-[#050505]/95' 
               : 'bg-gradient-to-b from-[#0a0a0a]/60 via-[#0a0a0a]/70 to-[#0a0a0a]/95'
           }`} />
-          
           {/* Brand color accent overlay - more visible */}
           <div className="absolute inset-0 bg-gradient-to-br from-[#06b6d4]/20 via-transparent to-[#0ea5e9]/20" />
-          
           {/* Radial gradient for spotlight effect */}
           <div className="absolute inset-0 bg-radial-gradient from-transparent via-transparent to-[#050505]/80" />
         </div>

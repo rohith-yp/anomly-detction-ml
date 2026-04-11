@@ -85,31 +85,28 @@ export function useRealtimeIncidents(
     const iconColor = isViolence ? 'text-red-600' : 'text-orange-500';
 
     toast.custom((t) => (
-      <div className="w-96 md:w-[400px] relative overflow-hidden rounded-lg bg-white dark:bg-slate-900 border-l-4 border-l-red-500 shadow-xl p-4 flex gap-4 ring-1 ring-black/5 pointer-events-auto transition-all animate-in slide-in-from-top-2 duration-300">
-        {/* Icon */}
-        <div className="shrink-0 pt-0.5">
-          <IconComponent className={`w-6 h-6 ${iconColor} animate-pulse`} />
+      <div className="w-[360px] sm:w-[390px] relative overflow-hidden rounded-2xl border border-red-300/60 dark:border-red-500/30 bg-white/95 dark:bg-[#1a1020]/95 backdrop-blur-md shadow-[0_14px_45px_rgba(0,0,0,0.18)] p-4 pr-12 flex gap-3 pointer-events-auto transition-all duration-300 animate-in slide-in-from-top-2 fade-in-0">
+        <div className="shrink-0 mt-0.5 w-9 h-9 rounded-full bg-red-100 dark:bg-red-900/35 flex items-center justify-center">
+          <IconComponent className={`w-5 h-5 ${iconColor} animate-pulse`} />
         </div>
 
-        {/* Content */}
-        <div className="flex-1 w-0 flex flex-col">
-          <p className="font-extrabold text-red-700 dark:text-red-400 text-base flex items-center gap-2 mb-0.5">
-            NEW INCIDENT: {(incident.type || 'Unknown').toUpperCase()}
+        <div className="flex-1 min-w-0">
+          <p className="text-sm font-semibold text-red-700 dark:text-red-300">
+            New {(incident.type || 'incident').toUpperCase()} Incident
           </p>
-          <p className="text-sm font-semibold text-gray-800 dark:text-gray-200 font-mono mb-1">
-            {incident.location}
+          <p className="text-xs text-gray-700 dark:text-gray-300 mt-0.5 truncate">
+            {incident.location || 'Unknown location'}
           </p>
           {incident.description && (
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-2 line-clamp-2">{incident.description}</p>
+            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{incident.description}</p>
           )}
 
           {isViolence && incident.people_count !== undefined && (
-            <p className="text-xs font-bold mb-3 text-red-600 dark:text-red-300 bg-red-100 dark:bg-red-900/30 px-2 py-0.5 rounded-full w-fit">
-              {incident.people_count} {incident.people_count === 1 ? 'Person' : 'People'} Detected
+            <p className="text-[11px] text-red-600 dark:text-red-300 mt-1.5">
+              {incident.people_count} {incident.people_count === 1 ? 'person' : 'people'} detected
             </p>
           )}
 
-          {/* Action Button */}
           <div className="flex justify-end mt-2">
             <button
               onClick={(e) => {
@@ -117,20 +114,20 @@ export function useRealtimeIncidents(
                 toast.dismiss(t);
                 if (onIncidentReceived) onIncidentReceived(incident.id);
               }}
-              className="bg-red-600 hover:bg-red-700 text-white text-xs font-bold px-4 py-1.5 rounded transition-colors shadow-sm"
+              className="h-8 px-3 rounded-lg bg-red-600 hover:bg-red-700 text-white text-xs font-semibold transition-colors"
             >
-              View Incident
+              View
             </button>
           </div>
         </div>
 
-        {/* Close Button */}
         <button
           onClick={(e) => {
             e.stopPropagation();
             toast.dismiss(t);
           }}
-          className="absolute top-2 right-2 p-1.5 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 rounded-full hover:bg-gray-100 dark:hover:bg-gray-800 transition-colors"
+          className="absolute top-2 right-2 p-1.5 text-gray-500 hover:text-red-600 dark:text-gray-300 dark:hover:text-red-300 rounded-full hover:bg-gray-100/80 dark:hover:bg-white/10 transition-colors"
+          aria-label="Remove notification"
         >
           <X className="w-4 h-4" />
         </button>
@@ -173,8 +170,8 @@ export function useRealtimeIncidents(
     };
 
     fetchIncidents();
-    // Poll every 6 seconds (optimized from 4s) to clean up ghosts
-    const interval = setInterval(fetchIncidents, 6000);
+    // Poll every 60 seconds (optimized from 6s) to clean up ghosts
+    const interval = setInterval(fetchIncidents, 60000);
     return () => clearInterval(interval);
   }, [offlineMode, processNewIncident]); // Added processNewIncident dep
 
@@ -371,60 +368,6 @@ export function useRealtimeIncidents(
   }, []);
 
   const activeIncidents = incidents.filter((i) => i.status === 'active' || i.status === 'dispatched' || i.status === 'acknowledged');
-
-  // Use Ref to access latest incidents in simulation interval without resetting it
-  const incidentsRef = useRef(incidents);
-  useEffect(() => {
-    incidentsRef.current = incidents;
-  }, [incidents]);
-
-  // Simulation Loop for "Alive" Dashboard
-  useEffect(() => {
-    if (offlineMode || !currentUserName) return;
-
-    const simulationInterval = setInterval(() => {
-      const currentIncidents = incidentsRef.current;
-
-      console.log("Simulation Tick. Active:", currentIncidents.length);
-
-      // 1. Simulate "Verification" (Dispatched -> Confirmed)
-      const dispatchedToOthers = currentIncidents.filter(inc =>
-        inc.status === 'dispatched' &&
-        inc.dispatchedOfficerName &&
-        inc.dispatchedOfficerName !== currentUserName
-      );
-
-      console.log("Simulation Candidates (Dispatch->Confirm):", dispatchedToOthers.length, dispatchedToOthers.map(i => i.dispatchedOfficerName));
-
-      if (dispatchedToOthers.length > 0) {
-        if (Math.random() > 0.2) { // 80% chance (increased from 60%)
-          const target = dispatchedToOthers[Math.floor(Math.random() * dispatchedToOthers.length)];
-          console.log(`Simulating Confirm for incident ${target.id} assigned to ${target.dispatchedOfficerName}`);
-          confirmIncident(target.id);
-        }
-      }
-
-      // 2. Simulate "Resolution" (Confirmed -> Resolved)
-      const confirmedByOthers = currentIncidents.filter(inc =>
-        inc.status === 'confirmed' &&
-        inc.dispatchedOfficerName &&
-        inc.dispatchedOfficerName !== currentUserName
-      );
-
-      console.log("Simulation Candidates (Confirm->Resolve):", confirmedByOthers.length);
-
-      if (confirmedByOthers.length > 0) {
-        if (Math.random() > 0.2) { // 80% chance (increased from 60%)
-          const target = confirmedByOthers[Math.floor(Math.random() * confirmedByOthers.length)];
-          console.log(`Simulating Resolve for incident ${target.id}`);
-          resolveIncident(target.id, 'resolved');
-        }
-      }
-
-    }, 5000); // Check every 5 seconds (optimized)
-
-    return () => clearInterval(simulationInterval);
-  }, [offlineMode, currentUserName, confirmIncident, resolveIncident]);
 
   return {
     incidents,

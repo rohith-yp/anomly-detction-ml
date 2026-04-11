@@ -21,3 +21,20 @@ Vigil Surveillance App Design - Figma/dist/
 .DS_Store
 *.log
 
+# Model weights (do not commit)
+*.pt
+*.pth
+*.ckpt
+*.onnx
+*.weights
+MODELS/
+models/
+backend/models/
+!backend/models/.MODEL_PATHS.txt
+
+# Local environment and runtime artifacts
+Vigil Surveillance App Design - Figma/.env.local
+vigil.db
+vigil.db-shm
+vigil.db-wal
+

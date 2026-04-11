@@ -217,6 +217,7 @@ export function LiveCameraGrid({ role, dvrMode = false }: LiveCameraGridProps) {
                 {/* Real video feed if available, else fallback icon */}
                 {camera.videoUrl ? (
                   <video
+                    key={camera.videoUrl}
                     src={camera.videoUrl}
                     autoPlay
                     muted

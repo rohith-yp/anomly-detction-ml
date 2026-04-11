@@ -1,6 +1,8 @@
+import { useState, useEffect } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
+import { Button } from './ui/button';
 import { vigilClasses } from './vigil-theme';
 import {
   Activity,
@@ -9,10 +11,9 @@ import {
   HardDrive,
   Wifi,
   Server,
-  AlertTriangle,
   CheckCircle,
-  TrendingUp,
-  Clock,
+  RefreshCw,
+  WifiOff,
 } from 'lucide-react';
 
 interface SystemMetric {
@@ -24,39 +25,68 @@ interface SystemMetric {
 }
 
 export function SystemHealthView() {
+  const [stats, setStats] = useState<any>(null);
+  const [isLoading, setIsLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [lastSuccessAt, setLastSuccessAt] = useState<string | null>(null);
+  const [isConnected, setIsConnected] = useState(true);
+
+  const fetchStats = async (showFailureToast = false) => {
+    try {
+      setLoadError(null);
+      const url = import.meta.env.VITE_API_URL
+        ? `${import.meta.env.VITE_API_URL.replace(/\/$/, '')}/api/system-stats`
+        : '/api/system-stats';
+      const res = await fetch(url, { cache: 'no-store' });
+      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      const data = await res.json();
+      setStats(data);
+      setIsConnected(true);
+      setLastSuccessAt(new Date().toLocaleTimeString());
+    } catch (e) {
+      console.error('Failed to fetch system stats', e);
+      setIsConnected(false);
+      setLoadError('Unable to load live system stats. Showing latest available data.');
+      if (showFailureToast) {
+        // Avoid noisy toasts during auto polling.
+      }
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    let mounted = true;
+
+    const safeFetch = async () => {
+      if (!mounted) return;
+      await fetchStats(false);
+    };
+
+    safeFetch();
+    const int = setInterval(safeFetch, 6000);
+    return () => {
+      mounted = false;
+      clearInterval(int);
+    };
+  }, []);
+
   const systemMetrics: SystemMetric[] = [
-    { name: 'CPU Usage', value: 45, unit: '%', status: 'healthy', icon: Cpu },
-    { name: 'Memory Usage', value: 68, unit: '%', status: 'warning', icon: HardDrive },
-    { name: 'Database Load', value: 32, unit: '%', status: 'healthy', icon: Database },
-    { name: 'API Latency', value: 145, unit: 'ms', status: 'healthy', icon: Activity },
-    { name: 'Storage Used', value: 73, unit: '%', status: 'warning', icon: Server },
-    { name: 'Network Traffic', value: 28, unit: 'Mbps', status: 'healthy', icon: Wifi },
+    { name: 'CPU Usage', value: stats?.metrics?.cpu || 0, unit: '%', status: (stats?.metrics?.cpu || 0) > 80 ? 'warning' : 'healthy', icon: Cpu },
+    { name: 'Memory Usage', value: stats?.metrics?.memory || 0, unit: '%', status: (stats?.metrics?.memory || 0) > 85 ? 'warning' : 'healthy', icon: HardDrive },
+    { name: 'Database Latency', value: stats?.metrics?.dbLatency || 0, unit: 'ms', status: (stats?.metrics?.dbLatency || 0) > 250 ? 'warning' : 'healthy', icon: Database },
+    { name: 'API Latency', value: stats?.metrics?.latency || 0, unit: 'ms', status: (stats?.metrics?.latency || 0) > 350 ? 'warning' : 'healthy', icon: Activity },
+    { name: 'Storage Used', value: stats?.metrics?.disk || 0, unit: '%', status: (stats?.metrics?.disk || 0) > 90 ? 'warning' : 'healthy', icon: Server },
+    { name: 'Network Traffic', value: stats?.metrics?.networkMbps || 0, unit: 'Mbps', status: (stats?.metrics?.networkMbps || 0) > 200 ? 'warning' : 'healthy', icon: Wifi },
   ];
 
-  const services = [
-    { name: 'API Gateway', status: 'online', uptime: '99.98%', responseTime: '45ms' },
-    { name: 'AI Detection Engine', status: 'online', uptime: '99.95%', responseTime: '120ms' },
-    { name: 'Frame Processor', status: 'online', uptime: '99.97%', responseTime: '89ms' },
-    { name: 'Notification Service', status: 'online', uptime: '100%', responseTime: '12ms' },
-    { name: 'Incident Management', status: 'online', uptime: '99.99%', responseTime: '34ms' },
-    { name: 'Report & Analytics', status: 'online', uptime: '99.94%', responseTime: '78ms' },
-    { name: 'User & Auth Service', status: 'online', uptime: '100%', responseTime: '23ms' },
-    { name: 'Model Admin Service', status: 'online', uptime: '99.92%', responseTime: '156ms' },
-  ];
-
-  const aiModels = [
-    { name: 'Violence Detection', version: 'v2.4.1', accuracy: 94.2, status: 'active', lastUpdated: '2 days ago' },
-    { name: 'Car Crash Detection', version: 'v1.8.3', accuracy: 91.7, status: 'active', lastUpdated: '5 days ago' },
-    { name: 'Assault Detection', version: 'v3.1.0', accuracy: 89.5, status: 'active', lastUpdated: '1 week ago' },
-    { name: 'Theft Detection', version: 'v1.5.2', accuracy: 87.3, status: 'training', lastUpdated: '3 days ago' },
-  ];
-
-  const recentEvents = [
-    { time: '2 minutes ago', event: 'AI model retrained successfully', type: 'success' },
-    { time: '15 minutes ago', event: 'Database backup completed', type: 'info' },
-    { time: '1 hour ago', event: 'High memory usage detected', type: 'warning' },
-    { time: '3 hours ago', event: 'System health check passed', type: 'success' },
-  ];
+  const services = (stats?.services || [
+    { name: 'API Gateway', status: 'offline', uptime: '-', responseTime: '0ms' },
+  ]).map((service: any) => ({
+    ...service,
+    uptime: service.uptime || 'n/a',
+    responseTime: service.responseTime || 'n/a',
+  }));
 
   const getStatusColor = (status: string) => {
     switch (status) {
@@ -97,6 +127,44 @@ export function SystemHealthView() {
         <h1 className="text-2xl font-bold tracking-tight text-blue-900 dark:text-blue-400">System Health</h1>
       </div>
       <p className="text-base text-muted-foreground">Monitor system performance, service uptime, and AI model status in real time.</p>
+      <div className="flex flex-wrap items-center gap-3">
+        <span className={`inline-flex items-center gap-1.5 text-xs ${isConnected ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
+          {isConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
+          {isConnected ? 'Health API Connected' : 'Health API Degraded'}
+        </span>
+        <span className={`text-xs ${vigilClasses.textMuted}`}>
+          Last sync: {lastSuccessAt || 'Not synced yet'}
+        </span>
+        <span className={`text-xs ${vigilClasses.textMuted}`}>
+          Sampled: {stats?.sampledAt ? new Date(stats.sampledAt).toLocaleTimeString() : 'n/a'}
+        </span>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => fetchStats(true)}
+          disabled={isLoading}
+          className="gap-2"
+        >
+          <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
+          Retry Sync
+        </Button>
+      </div>
+
+      {isLoading && !stats && (
+        <Card className={vigilClasses.card}>
+          <CardContent className="p-4">
+            <p className={vigilClasses.textMuted}>Loading system health metrics...</p>
+          </CardContent>
+        </Card>
+      )}
+
+      {loadError && (
+        <Card className={vigilClasses.card}>
+          <CardContent className="p-4">
+            <p className="text-amber-600 dark:text-amber-400 text-sm">{loadError}</p>
+          </CardContent>
+        </Card>
+      )}
 
       {/* System Metrics Grid */}
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
@@ -149,7 +217,7 @@ export function SystemHealthView() {
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {services.map((service) => (
+            {services.map((service: any) => (
               <div
                 key={service.name}
                 className={`p-4 rounded-lg border ${vigilClasses.border} hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors`}
@@ -177,79 +245,6 @@ export function SystemHealthView() {
         </CardContent>
       </Card>
 
-      {/* AI Models Status */}
-      <Card className={vigilClasses.card}>
-        <CardHeader>
-          <CardTitle className={vigilClasses.textPrimary}>AI Detection Models</CardTitle>
-          <CardDescription>Current model versions and performance metrics</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-4">
-            {aiModels.map((model) => (
-              <div
-                key={model.name}
-                className={`p-4 rounded-lg border ${vigilClasses.border}`}
-              >
-                <div className="flex items-center justify-between mb-3">
-                  <div>
-                    <h4 className={vigilClasses.textPrimary}>{model.name}</h4>
-                    <p className={`text-sm ${vigilClasses.textMuted}`}>Version {model.version}</p>
-                  </div>
-                  <Badge className={getStatusColor(model.status)}>{model.status}</Badge>
-                </div>
-                <div className="grid grid-cols-3 gap-4">
-                  <div>
-                    <p className={`text-xs ${vigilClasses.textMuted} mb-1`}>Accuracy</p>
-                    <div className="flex items-center gap-2">
-                      <TrendingUp className="w-4 h-4 text-green-600 dark:text-green-400" />
-                      <span className={vigilClasses.textPrimary}>{model.accuracy}%</span>
-                    </div>
-                  </div>
-                  <div>
-                    <p className={`text-xs ${vigilClasses.textMuted} mb-1`}>Status</p>
-                    <span className={vigilClasses.textSecondary}>{model.status === 'active' ? 'Running' : 'Training'}</span>
-                  </div>
-                  <div>
-                    <p className={`text-xs ${vigilClasses.textMuted} mb-1`}>Last Updated</p>
-                    <div className="flex items-center gap-1">
-                      <Clock className={`w-3 h-3 ${vigilClasses.textMuted}`} />
-                      <span className={`text-sm ${vigilClasses.textSecondary}`}>{model.lastUpdated}</span>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
-
-      {/* Recent System Events */}
-      <Card className={vigilClasses.card}>
-        <CardHeader>
-          <CardTitle className={vigilClasses.textPrimary}>Recent System Events</CardTitle>
-          <CardDescription>Latest system activities and alerts</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <div className="space-y-3">
-            {recentEvents.map((event, index) => (
-              <div
-                key={index}
-                className={`flex items-start gap-3 p-3 rounded-lg hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors`}
-              >
-                <div className="mt-0.5">
-                  {event.type === 'success' && <CheckCircle className="w-5 h-5 text-green-600 dark:text-green-400" />}
-                  {event.type === 'warning' && <AlertTriangle className="w-5 h-5 text-amber-600 dark:text-amber-400" />}
-                  {event.type === 'info' && <Activity className="w-5 h-5 text-blue-600 dark:text-cyan-400" />}
-                </div>
-                <div className="flex-1">
-                  <p className={vigilClasses.textPrimary}>{event.event}</p>
-                  <p className={`text-sm ${vigilClasses.textMuted}`}>{event.time}</p>
-                </div>
-              </div>
-            ))}
-          </div>
-        </CardContent>
-      </Card>
     </div>
   );
 }

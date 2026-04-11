@@ -11,9 +11,13 @@ const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>(() => {
-    // Check localStorage for saved theme preference
-    const savedTheme = localStorage.getItem('vigil-theme') as Theme;
-    return savedTheme || 'dark';
+    // localStorage may be unavailable in restricted browser contexts.
+    try {
+      const savedTheme = localStorage.getItem('vigil-theme') as Theme | null;
+      return savedTheme || 'dark';
+    } catch {
+      return 'dark';
+    }
   });
 
   useEffect(() => {
@@ -25,8 +29,12 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     // Add the current theme class
     root.classList.add(theme);
     
-    // Save to localStorage
-    localStorage.setItem('vigil-theme', theme);
+    // Persist theme when storage is available.
+    try {
+      localStorage.setItem('vigil-theme', theme);
+    } catch {
+      // Ignore storage write errors to keep UI functional.
+    }
   }, [theme]);
 
   const toggleTheme = () => {

@@ -1,0 +1,795 @@
+field,value
+id,RPT-2026-04-11-030839-ec354899
+name,Incidents_Report_2026-04-11
+type,incidents
+format,CSV
+generated_date,2026-04-11T03:08:39.063962
+data.source,database
+data.reportType,incidents
+data.dateRange,7days
+data.generatedAt,2026-04-11T01:08:39.061966
+data.statistics.total,38
+data.statistics.active,1
+data.statistics.resolved,0
+data.statistics.byType.violence,0
+data.statistics.byType.crash,38
+data.statistics.byType.other,0
+data.summary.usersTotal,2
+data.summary.demoRequests.total,0
+data.summary.demoRequests.pending,0
+data.summary.demoRequests.scheduled,0
+data.summary.demoRequests.completed,0
+data.summary.camerasMonitored,4
+data.cameraStats.totalCameras,4
+data.cameraStats.topCameras[0].cameraId,CAM-283
+data.cameraStats.topCameras[0].incidents,10
+data.cameraStats.topCameras[1].cameraId,CAM-267
+data.cameraStats.topCameras[1].incidents,10
+data.cameraStats.topCameras[2].cameraId,CAM-074
+data.cameraStats.topCameras[2].incidents,10
+data.cameraStats.topCameras[3].cameraId,CAM-195
+data.cameraStats.topCameras[3].incidents,8
+data.options.includeCharts,True
+data.options.includeRawData,False
+data.options.tab,incidents
+data.options.role,admin
+data.incidents[0].id,INC-DB04DCF85B1C43
+data.incidents[0].incident_number,37
+data.incidents[0].type,crash
+data.incidents[0].severity,high
+data.incidents[0].location,Camera CAM-195
+data.incidents[0].cameraId,CAM-195
+data.incidents[0].timestamp,1775869524.5797114
+data.incidents[0].timestamp_human,2026-04-11 01:05:24
+data.incidents[0].status,acknowledged
+data.incidents[0].acknowledged,True
+data.incidents[0].ack_by,current-user
+data.incidents[0].dispatched_to,[]
+data.incidents[0].assigned_security,
+data.incidents[0].description,Possible vehicle crash detected
+data.incidents[0].confidence,83.0
+data.incidents[0].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM.mp4
+data.incidents[0].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM.mp4
+data.incidents[0].model,mobilenet_lstm_crash
+data.incidents[0].extra.label,Car crash detected
+data.incidents[0].extra.timestamp,1775869524.5516987
+data.incidents[1].id,INC-486F6B1C3CBD44
+data.incidents[1].incident_number,35
+data.incidents[1].type,crash
+data.incidents[1].severity,medium
+data.incidents[1].location,Camera CAM-283
+data.incidents[1].cameraId,CAM-283
+data.incidents[1].timestamp,1775869468.9247334
+data.incidents[1].timestamp_human,2026-04-11 01:04:28
+data.incidents[1].status,acknowledged
+data.incidents[1].acknowledged,True
+data.incidents[1].ack_by,current-user
+data.incidents[1].dispatched_to,[]
+data.incidents[1].assigned_security,
+data.incidents[1].description,Possible vehicle crash detected
+data.incidents[1].confidence,72.3
+data.incidents[1].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.37 AM.mp4
+data.incidents[1].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.37 AM.mp4
+data.incidents[1].model,mobilenet_lstm_crash
+data.incidents[1].extra.label,Car crash detected
+data.incidents[1].extra.timestamp,1775869468.901195
+data.incidents[2].id,INC-D65CA24DA8BA46
+data.incidents[2].incident_number,5
+data.incidents[2].type,crash
+data.incidents[2].severity,medium
+data.incidents[2].location,Camera CAM-195
+data.incidents[2].cameraId,CAM-195
+data.incidents[2].timestamp,1775869396.7337108
+data.incidents[2].timestamp_human,2026-04-11 01:03:16
+data.incidents[2].status,acknowledged
+data.incidents[2].acknowledged,True
+data.incidents[2].ack_by,current-user
+data.incidents[2].dispatched_to,[]
+data.incidents[2].assigned_security,
+data.incidents[2].description,Possible vehicle crash detected
+data.incidents[2].confidence,71.0
+data.incidents[2].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM (2).mp4
+data.incidents[2].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM (2).mp4
+data.incidents[2].model,mobilenet_lstm_crash
+data.incidents[2].extra.label,Car crash detected
+data.incidents[2].extra.timestamp,1775869396.7021823
+data.incidents[3].id,INC-2C52FA31A0CE40
+data.incidents[3].incident_number,23
+data.incidents[3].type,crash
+data.incidents[3].severity,low
+data.incidents[3].location,Camera CAM-267
+data.incidents[3].cameraId,CAM-267
+data.incidents[3].timestamp,1775869377.9514682
+data.incidents[3].timestamp_human,2026-04-11 01:02:57
+data.incidents[3].status,acknowledged
+data.incidents[3].acknowledged,True
+data.incidents[3].ack_by,current-user
+data.incidents[3].dispatched_to,[]
+data.incidents[3].assigned_security,
+data.incidents[3].description,Possible vehicle crash detected
+data.incidents[3].confidence,40.7
+data.incidents[3].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (2).mp4
+data.incidents[3].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (2).mp4
+data.incidents[3].model,mobilenet_lstm_crash
+data.incidents[3].extra.label,Car crash detected
+data.incidents[3].extra.timestamp,1775869377.9214787
+data.incidents[4].id,INC-576109CB6A3F4E
+data.incidents[4].incident_number,16
+data.incidents[4].type,crash
+data.incidents[4].severity,high
+data.incidents[4].location,Camera CAM-074
+data.incidents[4].cameraId,CAM-074
+data.incidents[4].timestamp,1775869307.3690863
+data.incidents[4].timestamp_human,2026-04-11 01:01:47
+data.incidents[4].status,acknowledged
+data.incidents[4].acknowledged,True
+data.incidents[4].ack_by,current-user
+data.incidents[4].dispatched_to,[]
+data.incidents[4].assigned_security,
+data.incidents[4].description,Possible vehicle crash detected
+data.incidents[4].confidence,81.3
+data.incidents[4].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (3).mp4
+data.incidents[4].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (3).mp4
+data.incidents[4].model,mobilenet_lstm_crash
+data.incidents[4].extra.label,Car crash detected
+data.incidents[4].extra.timestamp,1775869307.3240895
+data.incidents[5].id,INC-585D6EEF6C184D
+data.incidents[5].incident_number,27
+data.incidents[5].type,crash
+data.incidents[5].severity,low
+data.incidents[5].location,Camera CAM-283
+data.incidents[5].cameraId,CAM-283
+data.incidents[5].timestamp,1775869306.1648061
+data.incidents[5].timestamp_human,2026-04-11 01:01:46
+data.incidents[5].status,acknowledged
+data.incidents[5].acknowledged,True
+data.incidents[5].ack_by,current-user
+data.incidents[5].dispatched_to,[]
+data.incidents[5].assigned_security,
+data.incidents[5].description,Possible vehicle crash detected
+data.incidents[5].confidence,38.5
+data.incidents[5].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM.mp4
+data.incidents[5].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM.mp4
+data.incidents[5].model,mobilenet_lstm_crash
+data.incidents[5].extra.label,Car crash detected
+data.incidents[5].extra.timestamp,1775869306.127807
+data.incidents[6].id,INC-EC62F2EE3ADB40
+data.incidents[6].incident_number,13
+data.incidents[6].type,crash
+data.incidents[6].severity,high
+data.incidents[6].location,Camera CAM-195
+data.incidents[6].cameraId,CAM-195
+data.incidents[6].timestamp,1775869286.644286
+data.incidents[6].timestamp_human,2026-04-11 01:01:26
+data.incidents[6].status,acknowledged
+data.incidents[6].acknowledged,True
+data.incidents[6].ack_by,current-user
+data.incidents[6].dispatched_to,[]
+data.incidents[6].assigned_security,
+data.incidents[6].description,Possible vehicle crash detected
+data.incidents[6].confidence,80.0
+data.incidents[6].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[6].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[6].model,mobilenet_lstm_crash
+data.incidents[6].extra.label,Car crash detected
+data.incidents[6].extra.timestamp,1775869286.6052914
+data.incidents[7].id,INC-4D19FFC7929849
+data.incidents[7].incident_number,6
+data.incidents[7].type,crash
+data.incidents[7].severity,critical
+data.incidents[7].location,Camera CAM-267
+data.incidents[7].cameraId,CAM-267
+data.incidents[7].timestamp,1775869261.6691961
+data.incidents[7].timestamp_human,2026-04-11 01:01:01
+data.incidents[7].status,acknowledged
+data.incidents[7].acknowledged,True
+data.incidents[7].ack_by,current-user
+data.incidents[7].dispatched_to,[]
+data.incidents[7].assigned_security,
+data.incidents[7].description,Possible vehicle crash detected
+data.incidents[7].confidence,93.7
+data.incidents[7].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM (1).mp4
+data.incidents[7].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM (1).mp4
+data.incidents[7].model,mobilenet_lstm_crash
+data.incidents[7].extra.label,Car crash detected
+data.incidents[7].extra.timestamp,1775869261.6296575
+data.incidents[8].id,INC-72C5B79254BF46
+data.incidents[8].incident_number,33
+data.incidents[8].type,crash
+data.incidents[8].severity,low
+data.incidents[8].location,Camera CAM-074
+data.incidents[8].cameraId,CAM-074
+data.incidents[8].timestamp,1775869259.7003224
+data.incidents[8].timestamp_human,2026-04-11 01:00:59
+data.incidents[8].status,acknowledged
+data.incidents[8].acknowledged,True
+data.incidents[8].ack_by,current-user
+data.incidents[8].dispatched_to,[]
+data.incidents[8].assigned_security,
+data.incidents[8].description,Possible vehicle crash detected
+data.incidents[8].confidence,42.8
+data.incidents[8].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (4).mp4
+data.incidents[8].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (4).mp4
+data.incidents[8].model,mobilenet_lstm_crash
+data.incidents[8].extra.label,Car crash detected
+data.incidents[8].extra.timestamp,1775869259.665319
+data.incidents[9].id,INC-7608FDDA8D8041
+data.incidents[9].incident_number,21
+data.incidents[9].type,crash
+data.incidents[9].severity,critical
+data.incidents[9].location,Camera CAM-283
+data.incidents[9].cameraId,CAM-283
+data.incidents[9].timestamp,1775869258.5973468
+data.incidents[9].timestamp_human,2026-04-11 01:00:58
+data.incidents[9].status,acknowledged
+data.incidents[9].acknowledged,True
+data.incidents[9].ack_by,current-user
+data.incidents[9].dispatched_to,[]
+data.incidents[9].assigned_security,
+data.incidents[9].description,Possible vehicle crash detected
+data.incidents[9].confidence,91.6
+data.incidents[9].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (1).mp4
+data.incidents[9].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (1).mp4
+data.incidents[9].model,mobilenet_lstm_crash
+data.incidents[9].extra.label,Car crash detected
+data.incidents[9].extra.timestamp,1775869258.5623314
+data.incidents[10].id,INC-EC66CB0690CF41
+data.incidents[10].incident_number,29
+data.incidents[10].type,crash
+data.incidents[10].severity,medium
+data.incidents[10].location,Camera CAM-283
+data.incidents[10].cameraId,CAM-283
+data.incidents[10].timestamp,1775862630.34463
+data.incidents[10].timestamp_human,2026-04-10 23:10:30
+data.incidents[10].status,acknowledged
+data.incidents[10].acknowledged,True
+data.incidents[10].ack_by,current-user
+data.incidents[10].dispatched_to,[]
+data.incidents[10].assigned_security,
+data.incidents[10].description,Possible vehicle crash detected
+data.incidents[10].confidence,74.1
+data.incidents[10].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM (2).mp4
+data.incidents[10].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM (2).mp4
+data.incidents[10].model,mobilenet_lstm_crash
+data.incidents[10].extra.label,Car crash detected
+data.incidents[10].extra.timestamp,1775862630.3299994
+data.incidents[11].id,INC-45464BDD7EF24F
+data.incidents[11].incident_number,32
+data.incidents[11].type,crash
+data.incidents[11].severity,high
+data.incidents[11].location,Camera CAM-267
+data.incidents[11].cameraId,CAM-267
+data.incidents[11].timestamp,1775862596.4908376
+data.incidents[11].timestamp_human,2026-04-10 23:09:56
+data.incidents[11].status,acknowledged
+data.incidents[11].acknowledged,True
+data.incidents[11].ack_by,current-user
+data.incidents[11].dispatched_to,[]
+data.incidents[11].assigned_security,
+data.incidents[11].description,Possible vehicle crash detected
+data.incidents[11].confidence,89.7
+data.incidents[11].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (1).mp4
+data.incidents[11].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (1).mp4
+data.incidents[11].model,mobilenet_lstm_crash
+data.incidents[11].extra.label,Car crash detected
+data.incidents[11].extra.timestamp,1775862596.481718
+data.incidents[12].id,INC-963AD047DB914B
+data.incidents[12].incident_number,28
+data.incidents[12].type,crash
+data.incidents[12].severity,critical
+data.incidents[12].location,Camera CAM-195
+data.incidents[12].cameraId,CAM-195
+data.incidents[12].timestamp,1775862587.8185627
+data.incidents[12].timestamp_human,2026-04-10 23:09:47
+data.incidents[12].status,acknowledged
+data.incidents[12].acknowledged,True
+data.incidents[12].ack_by,current-user
+data.incidents[12].dispatched_to,[]
+data.incidents[12].assigned_security,
+data.incidents[12].description,Possible vehicle crash detected
+data.incidents[12].confidence,93.8
+data.incidents[12].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM (1).mp4
+data.incidents[12].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM (1).mp4
+data.incidents[12].model,mobilenet_lstm_crash
+data.incidents[12].extra.label,Car crash detected
+data.incidents[12].extra.timestamp,1775862587.8033915
+data.incidents[13].id,INC-65F8B5F0EA054D
+data.incidents[13].incident_number,12
+data.incidents[13].type,crash
+data.incidents[13].severity,high
+data.incidents[13].location,Camera CAM-074
+data.incidents[13].cameraId,CAM-074
+data.incidents[13].timestamp,1775862554.5812945
+data.incidents[13].timestamp_human,2026-04-10 23:09:14
+data.incidents[13].status,acknowledged
+data.incidents[13].acknowledged,True
+data.incidents[13].ack_by,current-user
+data.incidents[13].dispatched_to,[]
+data.incidents[13].assigned_security,
+data.incidents[13].description,Possible vehicle crash detected
+data.incidents[13].confidence,79.4
+data.incidents[13].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[13].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[13].model,mobilenet_lstm_crash
+data.incidents[13].extra.label,Car crash detected
+data.incidents[13].extra.timestamp,1775862554.5658486
+data.incidents[14].id,INC-79882A50B2444D
+data.incidents[14].incident_number,20
+data.incidents[14].type,crash
+data.incidents[14].severity,low
+data.incidents[14].location,Camera CAM-195
+data.incidents[14].cameraId,CAM-195
+data.incidents[14].timestamp,1775862545.0222354
+data.incidents[14].timestamp_human,2026-04-10 23:09:05
+data.incidents[14].status,acknowledged
+data.incidents[14].acknowledged,True
+data.incidents[14].ack_by,current-user
+data.incidents[14].dispatched_to,[]
+data.incidents[14].assigned_security,
+data.incidents[14].description,Possible vehicle crash detected
+data.incidents[14].confidence,42.7
+data.incidents[14].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (2).mp4
+data.incidents[14].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (2).mp4
+data.incidents[14].model,mobilenet_lstm_crash
+data.incidents[14].extra.label,Car crash detected
+data.incidents[14].extra.timestamp,1775862545.0132058
+data.incidents[15].id,INC-1DC89D45DDA844
+data.incidents[15].incident_number,34
+data.incidents[15].type,crash
+data.incidents[15].severity,medium
+data.incidents[15].location,Camera CAM-267
+data.incidents[15].cameraId,CAM-267
+data.incidents[15].timestamp,1775862529.0755863
+data.incidents[15].timestamp_human,2026-04-10 23:08:49
+data.incidents[15].status,acknowledged
+data.incidents[15].acknowledged,True
+data.incidents[15].ack_by,current-user
+data.incidents[15].dispatched_to,[]
+data.incidents[15].assigned_security,
+data.incidents[15].description,Possible vehicle crash detected
+data.incidents[15].confidence,68.9
+data.incidents[15].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.37 AM.mp4
+data.incidents[15].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.37 AM.mp4
+data.incidents[15].model,mobilenet_lstm_crash
+data.incidents[15].extra.label,Car crash detected
+data.incidents[15].extra.timestamp,1775862529.0664003
+data.incidents[16].id,INC-94263FAC6F8C4F
+data.incidents[16].incident_number,14
+data.incidents[16].type,crash
+data.incidents[16].severity,high
+data.incidents[16].location,Camera CAM-283
+data.incidents[16].cameraId,CAM-283
+data.incidents[16].timestamp,1775862478.244878
+data.incidents[16].timestamp_human,2026-04-10 23:07:58
+data.incidents[16].status,acknowledged
+data.incidents[16].acknowledged,True
+data.incidents[16].ack_by,current-user
+data.incidents[16].dispatched_to,[]
+data.incidents[16].assigned_security,
+data.incidents[16].description,Possible vehicle crash detected
+data.incidents[16].confidence,79.2
+data.incidents[16].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[16].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[16].model,mobilenet_lstm_crash
+data.incidents[16].extra.label,Car crash detected
+data.incidents[16].extra.timestamp,1775862478.2218828
+data.incidents[17].id,INC-ED1098FBE64940
+data.incidents[17].incident_number,22
+data.incidents[17].type,crash
+data.incidents[17].severity,medium
+data.incidents[17].location,Camera CAM-074
+data.incidents[17].cameraId,CAM-074
+data.incidents[17].timestamp,1775861340.1726327
+data.incidents[17].timestamp_human,2026-04-10 22:49:00
+data.incidents[17].status,acknowledged
+data.incidents[17].acknowledged,True
+data.incidents[17].ack_by,current-user
+data.incidents[17].dispatched_to,[]
+data.incidents[17].assigned_security,
+data.incidents[17].description,Possible vehicle crash detected
+data.incidents[17].confidence,73.4
+data.incidents[17].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.37 AM.mp4
+data.incidents[17].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.37 AM.mp4
+data.incidents[17].model,mobilenet_lstm_crash
+data.incidents[17].extra.label,Car crash detected
+data.incidents[17].extra.timestamp,1775861340.1371007
+data.incidents[18].id,INC-A700EF1035C54F
+data.incidents[18].incident_number,9
+data.incidents[18].type,crash
+data.incidents[18].severity,low
+data.incidents[18].location,Camera CAM-074
+data.incidents[18].cameraId,CAM-074
+data.incidents[18].timestamp,1775861232.635047
+data.incidents[18].timestamp_human,2026-04-10 22:47:12
+data.incidents[18].status,acknowledged
+data.incidents[18].acknowledged,True
+data.incidents[18].ack_by,current-user
+data.incidents[18].dispatched_to,[]
+data.incidents[18].assigned_security,
+data.incidents[18].description,Possible vehicle crash detected
+data.incidents[18].confidence,40.8
+data.incidents[18].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM.mp4
+data.incidents[18].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM.mp4
+data.incidents[18].model,mobilenet_lstm_crash
+data.incidents[18].extra.label,Car crash detected
+data.incidents[18].extra.timestamp,1775861232.611032
+data.incidents[19].id,INC-A18112A689444A
+data.incidents[19].incident_number,41
+data.incidents[19].type,crash
+data.incidents[19].severity,high
+data.incidents[19].location,Camera CAM-267
+data.incidents[19].cameraId,CAM-267
+data.incidents[19].timestamp,1775861070.4159832
+data.incidents[19].timestamp_human,2026-04-10 22:44:30
+data.incidents[19].status,active
+data.incidents[19].acknowledged,False
+data.incidents[19].ack_by,
+data.incidents[19].dispatched_to,[]
+data.incidents[19].assigned_security,
+data.incidents[19].description,Possible vehicle crash detected
+data.incidents[19].confidence,82.0
+data.incidents[19].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (3).mp4
+data.incidents[19].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (3).mp4
+data.incidents[19].model,mobilenet_lstm_crash
+data.incidents[19].extra.label,Car crash detected
+data.incidents[19].extra.timestamp,1775861070.3890407
+data.incidents[20].id,INC-E2860EA20B8643
+data.incidents[20].incident_number,40
+data.incidents[20].type,crash
+data.incidents[20].severity,high
+data.incidents[20].location,Camera CAM-074
+data.incidents[20].cameraId,CAM-074
+data.incidents[20].timestamp,1775861068.5568964
+data.incidents[20].timestamp_human,2026-04-10 22:44:28
+data.incidents[20].status,acknowledged
+data.incidents[20].acknowledged,True
+data.incidents[20].ack_by,current-user
+data.incidents[20].dispatched_to,[]
+data.incidents[20].assigned_security,
+data.incidents[20].description,Possible vehicle crash detected
+data.incidents[20].confidence,89.6
+data.incidents[20].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (1).mp4
+data.incidents[20].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (1).mp4
+data.incidents[20].model,mobilenet_lstm_crash
+data.incidents[20].extra.label,Car crash detected
+data.incidents[20].extra.timestamp,1775861068.5303662
+data.incidents[21].id,INC-BC1A2D3FDC2349
+data.incidents[21].incident_number,18
+data.incidents[21].type,crash
+data.incidents[21].severity,high
+data.incidents[21].location,Camera CAM-267
+data.incidents[21].cameraId,CAM-267
+data.incidents[21].timestamp,1775859743.3169522
+data.incidents[21].timestamp_human,2026-04-10 22:22:23
+data.incidents[21].status,acknowledged
+data.incidents[21].acknowledged,True
+data.incidents[21].ack_by,current-user
+data.incidents[21].dispatched_to,[]
+data.incidents[21].assigned_security,
+data.incidents[21].description,Possible vehicle crash detected
+data.incidents[21].confidence,78.2
+data.incidents[21].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[21].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[21].model,mobilenet_lstm_crash
+data.incidents[21].extra.label,Car crash detected
+data.incidents[21].extra.timestamp,1775859743.2764096
+data.incidents[22].id,INC-60A17131C12D49
+data.incidents[22].incident_number,26
+data.incidents[22].type,crash
+data.incidents[22].severity,low
+data.incidents[22].location,Camera CAM-267
+data.incidents[22].cameraId,CAM-267
+data.incidents[22].timestamp,1775856358.2855864
+data.incidents[22].timestamp_human,2026-04-10 21:25:58
+data.incidents[22].status,acknowledged
+data.incidents[22].acknowledged,True
+data.incidents[22].ack_by,current-user
+data.incidents[22].dispatched_to,[]
+data.incidents[22].assigned_security,
+data.incidents[22].description,Possible vehicle crash detected
+data.incidents[22].confidence,38.0
+data.incidents[22].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM.mp4
+data.incidents[22].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM.mp4
+data.incidents[22].model,mobilenet_lstm_crash
+data.incidents[22].extra.label,Car crash detected
+data.incidents[22].extra.timestamp,1775856358.2446134
+data.incidents[23].id,INC-D0930A2240CB49
+data.incidents[23].incident_number,36
+data.incidents[23].type,crash
+data.incidents[23].severity,medium
+data.incidents[23].location,Camera CAM-267
+data.incidents[23].cameraId,CAM-267
+data.incidents[23].timestamp,1775856318.073199
+data.incidents[23].timestamp_human,2026-04-10 21:25:18
+data.incidents[23].status,acknowledged
+data.incidents[23].acknowledged,True
+data.incidents[23].ack_by,current-user
+data.incidents[23].dispatched_to,[]
+data.incidents[23].assigned_security,
+data.incidents[23].description,Possible vehicle crash detected
+data.incidents[23].confidence,74.2
+data.incidents[23].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM (2).mp4
+data.incidents[23].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM (2).mp4
+data.incidents[23].model,mobilenet_lstm_crash
+data.incidents[23].extra.label,Car crash detected
+data.incidents[23].extra.timestamp,1775856318.0479941
+data.incidents[24].id,INC-855D40D994334D
+data.incidents[24].incident_number,31
+data.incidents[24].type,crash
+data.incidents[24].severity,low
+data.incidents[24].location,Camera CAM-283
+data.incidents[24].cameraId,CAM-283
+data.incidents[24].timestamp,1775856283.329589
+data.incidents[24].timestamp_human,2026-04-10 21:24:43
+data.incidents[24].status,acknowledged
+data.incidents[24].acknowledged,True
+data.incidents[24].ack_by,current-user
+data.incidents[24].dispatched_to,[]
+data.incidents[24].assigned_security,
+data.incidents[24].description,Possible vehicle crash detected
+data.incidents[24].confidence,42.4
+data.incidents[24].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (4).mp4
+data.incidents[24].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (4).mp4
+data.incidents[24].model,mobilenet_lstm_crash
+data.incidents[24].extra.label,Car crash detected
+data.incidents[24].extra.timestamp,1775856283.3035824
+data.incidents[25].id,INC-BF42DE98734C48
+data.incidents[25].incident_number,19
+data.incidents[25].type,crash
+data.incidents[25].severity,critical
+data.incidents[25].location,Camera CAM-074
+data.incidents[25].cameraId,CAM-074
+data.incidents[25].timestamp,1775856224.1846294
+data.incidents[25].timestamp_human,2026-04-10 21:23:44
+data.incidents[25].status,acknowledged
+data.incidents[25].acknowledged,True
+data.incidents[25].ack_by,current-user
+data.incidents[25].dispatched_to,[]
+data.incidents[25].assigned_security,
+data.incidents[25].description,Possible vehicle crash detected
+data.incidents[25].confidence,94.0
+data.incidents[25].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM (1).mp4
+data.incidents[25].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM (1).mp4
+data.incidents[25].model,mobilenet_lstm_crash
+data.incidents[25].extra.label,Car crash detected
+data.incidents[25].extra.timestamp,1775856224.1526434
+data.incidents[26].id,INC-30DD39D3BA1F4C
+data.incidents[26].incident_number,15
+data.incidents[26].type,crash
+data.incidents[26].severity,high
+data.incidents[26].location,Camera CAM-283
+data.incidents[26].cameraId,CAM-283
+data.incidents[26].timestamp,1775856221.9320796
+data.incidents[26].timestamp_human,2026-04-10 21:23:41
+data.incidents[26].status,acknowledged
+data.incidents[26].acknowledged,True
+data.incidents[26].ack_by,current-user
+data.incidents[26].dispatched_to,[]
+data.incidents[26].assigned_security,
+data.incidents[26].description,Possible vehicle crash detected
+data.incidents[26].confidence,80.3
+data.incidents[26].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (3).mp4
+data.incidents[26].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (3).mp4
+data.incidents[26].model,mobilenet_lstm_crash
+data.incidents[26].extra.label,Car crash detected
+data.incidents[26].extra.timestamp,1775856221.9060915
+data.incidents[27].id,INC-E6293A32301A4D
+data.incidents[27].incident_number,3
+data.incidents[27].type,crash
+data.incidents[27].severity,medium
+data.incidents[27].location,Camera CAM-267
+data.incidents[27].cameraId,CAM-267
+data.incidents[27].timestamp,1775855728.4475396
+data.incidents[27].timestamp_human,2026-04-10 21:15:28
+data.incidents[27].status,acknowledged
+data.incidents[27].acknowledged,True
+data.incidents[27].ack_by,current-user
+data.incidents[27].dispatched_to,[]
+data.incidents[27].assigned_security,
+data.incidents[27].description,Possible vehicle crash detected
+data.incidents[27].confidence,73.3
+data.incidents[27].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.37 AM.mp4
+data.incidents[27].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.37 AM.mp4
+data.incidents[27].model,mobilenet_lstm_crash
+data.incidents[27].extra.label,Car crash detected
+data.incidents[27].extra.timestamp,1775855728.3948903
+data.incidents[28].id,INC-3E40907D063645
+data.incidents[28].incident_number,8
+data.incidents[28].type,crash
+data.incidents[28].severity,high
+data.incidents[28].location,Camera CAM-283
+data.incidents[28].cameraId,CAM-283
+data.incidents[28].timestamp,1775855557.123332
+data.incidents[28].timestamp_human,2026-04-10 21:12:37
+data.incidents[28].status,acknowledged
+data.incidents[28].acknowledged,True
+data.incidents[28].ack_by,current-user
+data.incidents[28].dispatched_to,[]
+data.incidents[28].assigned_security,
+data.incidents[28].description,Possible vehicle crash detected
+data.incidents[28].confidence,82.2
+data.incidents[28].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM.mp4
+data.incidents[28].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM.mp4
+data.incidents[28].model,mobilenet_lstm_crash
+data.incidents[28].extra.label,Car crash detected
+data.incidents[28].extra.timestamp,1775855557.0671124
+data.incidents[29].id,INC-2098955B048546
+data.incidents[29].incident_number,24
+data.incidents[29].type,crash
+data.incidents[29].severity,high
+data.incidents[29].location,Camera CAM-283
+data.incidents[29].cameraId,CAM-283
+data.incidents[29].timestamp,1775855445.4003265
+data.incidents[29].timestamp_human,2026-04-10 21:10:45
+data.incidents[29].status,acknowledged
+data.incidents[29].acknowledged,True
+data.incidents[29].ack_by,current-user
+data.incidents[29].dispatched_to,[]
+data.incidents[29].assigned_security,
+data.incidents[29].description,Possible vehicle crash detected
+data.incidents[29].confidence,78.7
+data.incidents[29].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[29].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[29].model,mobilenet_lstm_crash
+data.incidents[29].extra.label,Car crash detected
+data.incidents[29].extra.timestamp,1775855445.3591216
+data.incidents[30].id,INC-3FF666FA23D442
+data.incidents[30].incident_number,38
+data.incidents[30].type,crash
+data.incidents[30].severity,low
+data.incidents[30].location,Camera CAM-195
+data.incidents[30].cameraId,CAM-195
+data.incidents[30].timestamp,1775855194.6897457
+data.incidents[30].timestamp_human,2026-04-10 21:06:34
+data.incidents[30].status,acknowledged
+data.incidents[30].acknowledged,True
+data.incidents[30].ack_by,current-user
+data.incidents[30].dispatched_to,[]
+data.incidents[30].assigned_security,
+data.incidents[30].description,Possible vehicle crash detected
+data.incidents[30].confidence,39.1
+data.incidents[30].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM.mp4
+data.incidents[30].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM.mp4
+data.incidents[30].model,mobilenet_lstm_crash
+data.incidents[30].extra.label,Car crash detected
+data.incidents[30].extra.timestamp,1775855194.624701
+data.incidents[31].id,INC-ACC83CE1C4C648
+data.incidents[31].incident_number,11
+data.incidents[31].type,crash
+data.incidents[31].severity,critical
+data.incidents[31].location,Camera CAM-283
+data.incidents[31].cameraId,CAM-283
+data.incidents[31].timestamp,1775854917.1911442
+data.incidents[31].timestamp_human,2026-04-10 21:01:57
+data.incidents[31].status,acknowledged
+data.incidents[31].acknowledged,True
+data.incidents[31].ack_by,current-user
+data.incidents[31].dispatched_to,[]
+data.incidents[31].assigned_security,
+data.incidents[31].description,Possible vehicle crash detected
+data.incidents[31].confidence,93.8
+data.incidents[31].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM (1).mp4
+data.incidents[31].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.40 AM (1).mp4
+data.incidents[31].model,mobilenet_lstm_crash
+data.incidents[31].extra.label,Car crash detected
+data.incidents[31].extra.timestamp,1775854917.158182
+data.incidents[32].id,INC-223B833C1A624D
+data.incidents[32].incident_number,30
+data.incidents[32].type,crash
+data.incidents[32].severity,low
+data.incidents[32].location,Camera CAM-195
+data.incidents[32].cameraId,CAM-195
+data.incidents[32].timestamp,1775854740.6372645
+data.incidents[32].timestamp_human,2026-04-10 20:59:00
+data.incidents[32].status,acknowledged
+data.incidents[32].acknowledged,True
+data.incidents[32].ack_by,current-user
+data.incidents[32].dispatched_to,[]
+data.incidents[32].assigned_security,
+data.incidents[32].description,Possible vehicle crash detected
+data.incidents[32].confidence,37.1
+data.incidents[32].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (2).mp4
+data.incidents[32].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (2).mp4
+data.incidents[32].model,mobilenet_lstm_crash
+data.incidents[32].extra.label,Car crash detected
+data.incidents[32].extra.timestamp,1775854740.5599747
+data.incidents[33].id,INC-A405A5D1779944
+data.incidents[33].incident_number,10
+data.incidents[33].type,crash
+data.incidents[33].severity,low
+data.incidents[33].location,Camera CAM-267
+data.incidents[33].cameraId,CAM-267
+data.incidents[33].timestamp,1775854484.9871676
+data.incidents[33].timestamp_human,2026-04-10 20:54:44
+data.incidents[33].status,acknowledged
+data.incidents[33].acknowledged,True
+data.incidents[33].ack_by,current-user
+data.incidents[33].dispatched_to,[]
+data.incidents[33].assigned_security,
+data.incidents[33].description,Possible vehicle crash detected
+data.incidents[33].confidence,43.0
+data.incidents[33].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (4).mp4
+data.incidents[33].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (4).mp4
+data.incidents[33].model,mobilenet_lstm_crash
+data.incidents[33].extra.label,Car crash detected
+data.incidents[33].extra.timestamp,1775854484.9679818
+data.incidents[34].id,INC-F263C579DA1D4E
+data.incidents[34].incident_number,17
+data.incidents[34].type,crash
+data.incidents[34].severity,high
+data.incidents[34].location,Camera CAM-195
+data.incidents[34].cameraId,CAM-195
+data.incidents[34].timestamp,1775854484.3404074
+data.incidents[34].timestamp_human,2026-04-10 20:54:44
+data.incidents[34].status,acknowledged
+data.incidents[34].acknowledged,True
+data.incidents[34].ack_by,current-user
+data.incidents[34].dispatched_to,[]
+data.incidents[34].assigned_security,
+data.incidents[34].description,Possible vehicle crash detected
+data.incidents[34].confidence,88.4
+data.incidents[34].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (1).mp4
+data.incidents[34].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (1).mp4
+data.incidents[34].model,mobilenet_lstm_crash
+data.incidents[34].extra.label,Car crash detected
+data.incidents[34].extra.timestamp,1775854484.3251922
+data.incidents[35].id,INC-41F6151BFA4B45
+data.incidents[35].incident_number,39
+data.incidents[35].type,crash
+data.incidents[35].severity,medium
+data.incidents[35].location,Camera CAM-074
+data.incidents[35].cameraId,CAM-074
+data.incidents[35].timestamp,1775854483.754823
+data.incidents[35].timestamp_human,2026-04-10 20:54:43
+data.incidents[35].status,acknowledged
+data.incidents[35].acknowledged,True
+data.incidents[35].ack_by,current-user
+data.incidents[35].dispatched_to,[]
+data.incidents[35].assigned_security,
+data.incidents[35].description,Possible vehicle crash detected
+data.incidents[35].confidence,74.4
+data.incidents[35].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM (2).mp4
+data.incidents[35].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM (2).mp4
+data.incidents[35].model,mobilenet_lstm_crash
+data.incidents[35].extra.label,Car crash detected
+data.incidents[35].extra.timestamp,1775854483.7354798
+data.incidents[36].id,INC-577E94B6A5C147
+data.incidents[36].incident_number,4
+data.incidents[36].type,crash
+data.incidents[36].severity,high
+data.incidents[36].location,Camera CAM-074
+data.incidents[36].cameraId,CAM-074
+data.incidents[36].timestamp,1775854086.8731055
+data.incidents[36].timestamp_human,2026-04-10 20:48:06
+data.incidents[36].status,acknowledged
+data.incidents[36].acknowledged,True
+data.incidents[36].ack_by,current-user
+data.incidents[36].dispatched_to,[]
+data.incidents[36].assigned_security,
+data.incidents[36].description,Possible vehicle crash detected
+data.incidents[36].confidence,78.6
+data.incidents[36].video_url,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[36].videoUrl,crash/WhatsApp Video 2025-12-30 at 1.29.44 AM.mp4
+data.incidents[36].model,mobilenet_lstm_crash
+data.incidents[36].extra.label,Car crash detected
+data.incidents[36].extra.timestamp,1775854086.857734
+data.incidents[37].id,INC-891E958D868247
+data.incidents[37].incident_number,7
+data.incidents[37].type,crash
+data.incidents[37].severity,low
+data.incidents[37].location,Camera CAM-074
+data.incidents[37].cameraId,CAM-074
+data.incidents[37].timestamp,1775853769.8204956
+data.incidents[37].timestamp_human,2026-04-10 20:42:49
+data.incidents[37].status,acknowledged
+data.incidents[37].acknowledged,True
+data.incidents[37].ack_by,current-user
+data.incidents[37].dispatched_to,[]
+data.incidents[37].assigned_security,
+data.incidents[37].description,Possible vehicle crash detected
+data.incidents[37].confidence,39.8
+data.incidents[37].video_url,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (2).mp4
+data.incidents[37].videoUrl,crash/WhatsApp Video 2026-01-03 at 1.16.42 AM (2).mp4
+data.incidents[37].model,mobilenet_lstm_crash
+data.incidents[37].extra.label,Car crash detected
+data.incidents[37].extra.timestamp,1775853769.802748

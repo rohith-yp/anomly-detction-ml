@@ -12,7 +12,7 @@ export default function App() {
   const [currentView, setCurrentView] = useState('live');
   const [userName, setUserName] = useState('');
 
-  const handleLogin = (role: UserRole) => {
+  const handleLogin = (role: UserRole, signedInName?: string) => {
     // Map old role names to new ones
     if (role === 'security') {
       setCurrentRole('security-authority');
@@ -22,10 +22,11 @@ export default function App() {
     setIsAuthenticated(true);
     setCurrentView('live');
     
-    // Set user name based on role
-    if (role === 'admin') setUserName('Admin User');
-    else if (role === 'officer') setUserName('Officer Smith');
-    else setUserName('Chief Martinez');
+    // Set user name from the authenticated account when available.
+    if (signedInName) setUserName(signedInName);
+    else if (role === 'admin') setUserName('Admin User');
+    else if (role === 'officer') setUserName('Officer User');
+    else setUserName('Security User');
   };
 
   const handleLogout = () => {

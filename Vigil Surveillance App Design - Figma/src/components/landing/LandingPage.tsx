@@ -14,6 +14,21 @@ import { Footer } from './Footer';
 import { DemoModal } from './DemoModal';
 import { ParticleBackground } from './ParticleBackground';
 
+// Animated gradient background
+function AnimatedGradientBG() {
+    return (
+        <div
+            aria-hidden="true"
+            className="fixed inset-0 z-0 w-full h-full animate-gradient-move pointer-events-none"
+            style={{
+                background: 'linear-gradient(120deg, #0ea5e9 0%, #06b6d4 50%, #6366f1 100%)',
+                opacity: 0.18,
+                backgroundSize: '200% 200%',
+            }}
+        />
+    );
+}
+
 export function LandingPage() {
     const [theme, setTheme] = useState<'light' | 'dark'>('dark');
     const [isDemoModalOpen, setIsDemoModalOpen] = useState(false);
@@ -41,10 +56,11 @@ export function LandingPage() {
     };
 
     return (
-        <div className={`min-h-screen transition-colors duration-300 ${theme === 'dark'
+        <div className={`min-h-screen transition-colors duration-300 relative ${theme === 'dark'
                 ? 'bg-[#050505] text-[#f8fafc]'
                 : 'bg-[#f8fafc] text-[#0f172a]'
             }`}>
+            <AnimatedGradientBG />
             <ParticleBackground theme={theme} />
             <Navigation
                 theme={theme}

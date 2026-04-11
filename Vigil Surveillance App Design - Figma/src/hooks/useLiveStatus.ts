@@ -20,6 +20,17 @@ export interface LiveStatusResponse {
 
 const API_URL = import.meta.env.VITE_API_URL || '';
 
+const extractErrorMessage = async (response: Response, fallback: string): Promise<string> => {
+  try {
+    const data = await response.json();
+    const message = typeof data?.message === 'string' ? data.message : '';
+    if (message) return message;
+  } catch {
+    // Ignore parse errors and fall back to status text.
+  }
+  return `${fallback} (HTTP ${response.status})`;
+};
+
 export function useLiveStatus() {
   const [cameraStatuses, setCameraStatuses] = useState<Map<string, CameraStatus>>(new Map());
   const [systemStatus, setSystemStatus] = useState<string>('offline');
@@ -87,7 +98,10 @@ export function useLiveStatus() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ offline_mode: !offlineMode })
       });
-      if (!response.ok) throw new Error('Failed to toggle offline mode');
+      if (!response.ok) {
+        const message = await extractErrorMessage(response, 'Failed to toggle offline mode');
+        throw new Error(message);
+      }
       const data = await response.json();
       setOfflineMode(data.offline_mode);
       // Force refresh after toggling so header updates instantly
@@ -102,13 +116,46 @@ export function useLiveStatus() {
     if (!isPolling) return;
     fetchLiveStatus();
     fetchOfflineMode();
-    // Poll every 6 seconds (optimized from 3s)
+    
+    // Set up WebSockets for instant camera updates
+    let socket: any = null;
+    import('socket.io-client').then(({ io }) => {
+      socket = io(API_URL || window.location.origin, {
+        transports: ['websocket'],
+      });
+      
+      socket.on('camera_update', (cameraState: CameraStatus) => {
+        setCameraStatuses(prev => {
+          const prevVal = prev.get(cameraState.camera_id);
+          // Only update if core detection metrics changed to prevent UI lag/thrashing
+          if (
+            prevVal &&
+            prevVal.status === cameraState.status &&
+            prevVal.video === cameraState.video &&
+            prevVal.event === cameraState.event &&
+            prevVal.confidence === cameraState.confidence
+          ) {
+            return prev;
+          }
+          
+          const newMap = new Map(prev);
+          newMap.set(cameraState.camera_id, cameraState);
+          return newMap;
+        });
+        setLastUpdate(new Date().toISOString());
+        setSystemStatus('operational');
+      });
+    });
+
+    // Fallback sync polling every 60 seconds (optimized from 6s)
     intervalRef.current = setInterval(() => {
       fetchLiveStatus();
       fetchOfflineMode();
-    }, 6000);
+    }, 60000);
+    
     return () => {
       if (intervalRef.current) clearInterval(intervalRef.current);
+      if (socket) socket.disconnect();
     };
   }, [isPolling]);
 

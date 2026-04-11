@@ -18,6 +18,10 @@ import {
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 
+import { useRealtimeIncidents } from '../hooks/useRealtimeIncidents';
+import { useLiveStatus } from '../hooks/useLiveStatus';
+import { VideoModal } from './VideoModal';
+
 interface FloatingIncidentPanelProps {
   role: 'admin' | 'officer' | 'security-authority';
 }
@@ -25,11 +29,20 @@ interface FloatingIncidentPanelProps {
 export function FloatingIncidentPanel({ role }: FloatingIncidentPanelProps) {
   const [isExpanded, setIsExpanded] = useState(true);
   const [isMinimized, setIsMinimized] = useState(false);
-  // Use real incidents from backend
-  // Import the hook at the top: import { useRealtimeIncidents } from '../hooks/useRealtimeIncidents';
-  // (Assume import is added if not present)
-  // Use the hook:
-  const { incidents } = require('../hooks/useRealtimeIncidents').useRealtimeIncidents();
+  const [viewCamera, setViewCamera] = useState<{cameraId: string, location: string, videoUrl: string} | null>(null);
+
+  const { incidents, resolveIncident } = useRealtimeIncidents();
+  const { cameraStatuses, offlineMode } = useLiveStatus();
+
+  const buildVideoUrl = (video?: string) => {
+    if (!video) return '';
+    let rawPath = video.replace(/\\/g, '/').replace(/^\/?videos\//, '').replace(/^\//, '');
+    let url = `/videos/${rawPath}`;
+    if (import.meta.env.VITE_API_URL) {
+      url = `${(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')}${url}`;
+    }
+    return url;
+  };
   // If incidents have no 'time' field, compute a relative time from timestamp
   const getRelativeTime = (timestamp: string) => {
     const now = Date.now();
@@ -198,6 +211,14 @@ export function FloatingIncidentPanel({ role }: FloatingIncidentPanelProps) {
                           <div className="flex gap-2">
                             <Button
                               size="sm"
+                              onClick={() => {
+                                const camState = cameraStatuses.get(incident.cameraId);
+                                setViewCamera({
+                                  cameraId: incident.cameraId,
+                                  location: incident.location,
+                                  videoUrl: buildVideoUrl(camState?.video)
+                                });
+                              }}
                               className="flex-1 bg-cyan-600 hover:bg-cyan-700 text-white h-8 text-xs"
                             >
                               <Eye className="w-3 h-3 mr-1" />
@@ -227,6 +248,7 @@ export function FloatingIncidentPanel({ role }: FloatingIncidentPanelProps) {
                               <Button
                                 size="sm"
                                 variant="outline"
+                                onClick={() => resolveIncident && resolveIncident(incident.id)}
                                 className="h-8 text-xs"
                               >
                                 <CheckCircle className="w-3 h-3 mr-1" />
@@ -244,6 +266,19 @@ export function FloatingIncidentPanel({ role }: FloatingIncidentPanelProps) {
           )}
         </AnimatePresence>
       </Card>
+
+      {/* Video Modal embedded right into the panel component */}
+      {viewCamera && (
+        <VideoModal
+          isOpen={!!viewCamera}
+          onClose={() => setViewCamera(null)}
+          videoUrl={viewCamera.videoUrl}
+          cameraId={viewCamera.cameraId}
+          location={viewCamera.location}
+          timestamp={new Date().toISOString()}
+          offlineMode={offlineMode}
+        />
+      )}
     </motion.div>
   );
 }

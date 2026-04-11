@@ -54,7 +54,7 @@ export function Testimonials({ theme }: TestimonialsProps) {
           <ImageWithFallback
             src="https://images.unsplash.com/photo-1764383381198-0fff09cb38b1?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxzZWN1cml0eSUyMGNvbnRyb2wlMjBjZW50ZXJ8ZW58MXx8fHwxNzY4NDA0MzczfDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral"
             alt="Security Control Center"
-            className="w-full h-full object-cover scale-110"
+            className="w-full h-full object-cover"
           />
           
           {/* Gradient overlays */}

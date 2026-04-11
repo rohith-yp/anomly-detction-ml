@@ -41,6 +41,8 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { useTheme } from './ThemeProvider';
+import { useLiveStatus } from '../hooks/useLiveStatus';
+import { VideoModal } from './VideoModal';
 
 export function CameraManagement() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -48,104 +50,42 @@ export function CameraManagement() {
   const [zoneFilter, setZoneFilter] = useState('all');
   const { theme } = useTheme();
 
-  const cameras = [
-    {
-      id: 'CAM-042',
-      name: 'Main Street Camera 1',
-      location: 'Main St & 5th Ave',
-      zone: 'Downtown',
-      status: 'online',
-      uptime: '99.8%',
-      lastSeen: '2 min ago',
-      incidents: 12,
-      resolution: '4K',
-      fps: 30,
-    },
-    {
-      id: 'CAM-128',
-      name: 'Highway Monitor 23',
-      location: 'Highway 101, Exit 23',
-      zone: 'Highway',
-      status: 'online',
-      uptime: '99.5%',
-      lastSeen: '1 min ago',
-      incidents: 8,
-      resolution: '1080p',
-      fps: 60,
-    },
-    {
-      id: 'CAM-089',
-      name: 'Park Plaza Surveillance',
-      location: 'Park Plaza, North Wing',
-      zone: 'Downtown',
-      status: 'online',
-      uptime: '98.2%',
-      lastSeen: '3 min ago',
-      incidents: 5,
-      resolution: '4K',
-      fps: 30,
-    },
-    {
-      id: 'CAM-156',
-      name: 'Downtown Bridge Monitor',
-      location: 'Downtown Bridge',
-      zone: 'Downtown',
-      status: 'maintenance',
-      uptime: '95.1%',
-      lastSeen: '45 min ago',
-      incidents: 15,
-      resolution: '1080p',
-      fps: 30,
-    },
-    {
-      id: 'CAM-203',
-      name: 'Shopping District Cam',
-      location: 'Shopping District, Block C',
-      zone: 'Residential',
-      status: 'online',
-      uptime: '99.9%',
-      lastSeen: '1 min ago',
-      incidents: 3,
-      resolution: '4K',
-      fps: 60,
-    },
-    {
-      id: 'CAM-074',
-      name: 'Riverside Parkway',
-      location: 'Riverside Parkway',
-      zone: 'Residential',
-      status: 'offline',
-      uptime: '92.3%',
-      lastSeen: '2 hours ago',
-      incidents: 7,
-      resolution: '1080p',
-      fps: 30,
-    },
-    {
-      id: 'CAM-112',
-      name: 'Industrial Park A',
-      location: 'Industrial Park A',
-      zone: 'Industrial',
-      status: 'online',
-      uptime: '99.2%',
-      lastSeen: '5 min ago',
-      incidents: 2,
-      resolution: '1080p',
-      fps: 30,
-    },
-    {
-      id: 'CAM-198',
-      name: 'North Terminal',
-      location: 'North Terminal',
-      zone: 'Highway',
-      status: 'online',
-      uptime: '99.6%',
-      lastSeen: '2 min ago',
-      incidents: 11,
-      resolution: '4K',
-      fps: 60,
-    },
+  const { cameraStatuses, offlineMode } = useLiveStatus();
+  const [viewCamera, setViewCamera] = useState<{cameraId: string, location: string, videoUrl: string} | null>(null);
+
+  const DEFAULT_CAMERAS = [
+    'CAM-042', 'CAM-128', 'CAM-089', 'CAM-156', 'CAM-283', 'CAM-074',
+    'CAM-195', 'CAM-267', 'CAM-341', 'CAM-412', 'CAM-523', 'CAM-604'
   ];
+
+  const cameras = DEFAULT_CAMERAS.map((cid) => {
+    const cam = cameraStatuses.get(cid);
+    
+    let videoUrl = '';
+    if (cam?.video) {
+        let rawPath = cam.video.replace(/\\/g, '/');
+        rawPath = rawPath.replace(/^\/?videos\//, '');
+        rawPath = rawPath.replace(/^\//, '');
+        videoUrl = `/videos/${rawPath}`;
+        if (import.meta.env.VITE_API_URL) {
+            videoUrl = `${(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')}${videoUrl}`;
+        }
+    }
+
+    return {
+      id: cid,
+      name: cam?.location || cid,
+      location: cam?.location || 'Unknown',
+      zone: 'System',
+      status: cam?.status || 'offline',
+      uptime: '100%',
+      lastSeen: 'Just now',
+      incidents: (cam?.event && cam.event !== 'none') ? 1 : 0,
+      resolution: '1080p',
+      fps: 30,
+      videoUrl: videoUrl
+    };
+  });
 
   const filteredCameras = cameras.filter((camera) => {
     if (statusFilter !== 'all' && camera.status !== statusFilter) return false;
@@ -245,7 +185,7 @@ export function CameraManagement() {
                 <Radio className="w-5 h-5 text-green-600 dark:text-green-400" />
               </div>
               <div>
-                <div className="text-2xl text-foreground">245</div>
+                <div className="text-2xl text-foreground">{cameras.filter(c => c.status === 'online').length}</div>
                 <div className="text-sm text-muted-foreground">Online</div>
               </div>
             </div>
@@ -259,7 +199,7 @@ export function CameraManagement() {
                 <AlertCircle className="w-5 h-5 text-red-600 dark:text-red-400" />
               </div>
               <div>
-                <div className="text-2xl text-foreground">2</div>
+                <div className="text-2xl text-foreground">{cameras.filter(c => c.status === 'offline').length}</div>
                 <div className="text-sm text-muted-foreground">Offline</div>
               </div>
             </div>
@@ -273,7 +213,7 @@ export function CameraManagement() {
                 <Settings className="w-5 h-5 text-amber-600 dark:text-amber-400" />
               </div>
               <div>
-                <div className="text-2xl text-foreground">1</div>
+                <div className="text-2xl text-foreground">{cameras.filter(c => c.status === 'maintenance').length}</div>
                 <div className="text-sm text-muted-foreground">Maintenance</div>
               </div>
             </div>
@@ -287,7 +227,7 @@ export function CameraManagement() {
                 <Camera className="w-5 h-5 text-blue-600 dark:text-blue-400" />
               </div>
               <div>
-                <div className="text-2xl text-foreground">248</div>
+                <div className="text-2xl text-foreground">{cameras.length}</div>
                 <div className="text-sm text-muted-foreground">Total</div>
               </div>
             </div>
@@ -412,6 +352,7 @@ export function CameraManagement() {
                           size="icon"
                           variant="ghost"
                           className="w-8 h-8 text-blue-600 hover:text-blue-700 dark:text-blue-400 dark:hover:text-blue-300"
+                          onClick={() => setViewCamera({ cameraId: camera.id, location: camera.location, videoUrl: camera.videoUrl })}
                         >
                           <Eye className="w-4 h-4" />
                         </Button>
@@ -424,6 +365,19 @@ export function CameraManagement() {
           </ScrollArea>
         </CardContent>
       </Card>
+
+      {/* Video Modal */}
+      {viewCamera && (
+        <VideoModal
+          isOpen={!!viewCamera}
+          onClose={() => setViewCamera(null)}
+          videoUrl={viewCamera.videoUrl}
+          cameraId={viewCamera.cameraId}
+          location={viewCamera.location}
+          timestamp={new Date().toISOString()}
+          offlineMode={offlineMode}
+        />
+      )}
     </div>
   );
 }

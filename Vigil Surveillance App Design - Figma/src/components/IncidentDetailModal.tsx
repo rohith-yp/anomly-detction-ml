@@ -151,8 +151,8 @@ export function IncidentDetailModal({
   const activityLog = [
     { time: '2 mins ago', user: 'System', action: 'Incident detected by AI', type: 'system' },
     { time: '2 mins ago', user: 'System', action: 'Alert sent to active officers', type: 'system' },
-    { time: '1 min ago', user: 'Officer Smith', action: 'Viewed incident details', type: 'user' },
-    { time: '30 secs ago', user: 'Officer Smith', action: 'Started video review', type: 'user' },
+    { time: '1 min ago', user: 'Officer User', action: 'Viewed incident details', type: 'user' },
+    { time: '30 secs ago', user: 'Officer User', action: 'Started video review', type: 'user' },
   ];
 
   // Reset playback when modal opens/closes

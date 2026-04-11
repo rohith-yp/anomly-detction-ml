@@ -14,29 +14,43 @@ import {
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
+import { useLiveStatus } from '../hooks/useLiveStatus';
+import { useRealtimeIncidents } from '../hooks/useRealtimeIncidents';
+
 interface CompactStatsBarProps {
   role: 'admin' | 'officer' | 'security-authority';
 }
 
 export function CompactStatsBar({ role }: CompactStatsBarProps) {
+  const { cameraStatuses } = useLiveStatus();
+  const { incidents } = useRealtimeIncidents();
+
+  const totalCameras = cameraStatuses.size || 12;
+  let activeCameras = 0;
+  cameraStatuses.forEach((cam) => {
+    if (cam.status === 'online') activeCameras++;
+  });
+  
+  const activeAlerts = incidents.filter(i => i.status === 'active').length;
+
   const stats = [
     {
       label: 'Cameras Online',
-      value: '243/247',
-      percentage: 98,
+      value: `${activeCameras}/${totalCameras}`,
+      percentage: Math.round((activeCameras / totalCameras) * 100) || 0,
       icon: Camera,
       color: 'text-cyan-500',
       bgColor: 'bg-cyan-500/10',
-      trend: '+2',
+      trend: 'Live',
       trendUp: true,
     },
     {
       label: 'Active Alerts',
-      value: '8',
+      value: activeAlerts.toString(),
       icon: AlertCircle,
       color: 'text-red-500',
       bgColor: 'bg-red-500/10',
-      trend: '-3',
+      trend: 'Live',
       trendUp: false,
     },
     {

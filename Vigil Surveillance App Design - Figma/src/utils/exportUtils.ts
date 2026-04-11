@@ -330,69 +330,28 @@ export const downloadVideoClip = async (
   timestamp: string
 ): Promise<void> => {
   try {
-    // Since we're in frontend-only mode, simulate the download
-    // In production, this would fetch from the actual backend
-    
-    // Check if this is a mock URL (localhost backend that doesn't exist yet)
-    const isMockUrl = videoUrl.includes('127.0.0.1:5000') || videoUrl.includes('localhost:5000');
-    
-    if (isMockUrl) {
-      // Simulate a download with a placeholder video
-      // Create a small mock video blob (just a placeholder)
-      const mockVideoData = new Blob(
-        [new Uint8Array([0x00, 0x00, 0x00, 0x20, 0x66, 0x74, 0x79, 0x70])],
-        { type: 'video/mp4' }
-      );
-      
-      // Create filename with timestamp
-      const timestampFormatted = new Date(timestamp).getTime();
-      const filename = `${cameraId}_${timestampFormatted}_mock.mp4`;
-      
-      // Create download link
-      const url = URL.createObjectURL(mockVideoData);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      link.style.display = 'none';
-      
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-      
-      // Cleanup
-      setTimeout(() => URL.revokeObjectURL(url), 100);
-      
-      // Note: In production, replace this with actual backend fetch
-      console.log(`Mock download: ${filename} (Backend integration pending)`);
-    } else {
-      // For real URLs, attempt to fetch
-      const response = await fetch(videoUrl);
-      
-      if (!response.ok) {
-        throw new Error(`Failed to fetch video: ${response.statusText}`);
-      }
+    const response = await fetch(videoUrl);
 
-      // Create a blob from the response
-      const blob = await response.blob();
-
-      // Create filename with timestamp
-      const timestampFormatted = new Date(timestamp).getTime();
-      const filename = `${cameraId}_${timestampFormatted}.mp4`;
-
-      // Create download link
-      const url = URL.createObjectURL(blob);
-      const link = document.createElement('a');
-      link.href = url;
-      link.download = filename;
-      link.style.display = 'none';
-      
-      document.body.appendChild(link);
-      link.click();
-      document.body.removeChild(link);
-
-      // Cleanup
-      setTimeout(() => URL.revokeObjectURL(url), 100);
+    if (!response.ok) {
+      throw new Error(`Failed to fetch video: ${response.statusText}`);
     }
+
+    const blob = await response.blob();
+
+    const timestampFormatted = new Date(timestamp).getTime();
+    const filename = `${cameraId}_${timestampFormatted}.mp4`;
+
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = filename;
+    link.style.display = 'none';
+
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+
+    setTimeout(() => URL.revokeObjectURL(url), 100);
   } catch (error) {
     console.error('Video download failed:', error);
     throw error;

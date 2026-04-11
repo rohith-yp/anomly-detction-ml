@@ -5,22 +5,18 @@ import { IncidentCenter } from './IncidentCenter';
 import { MapView } from './MapView';
 import { AnalyticsView } from './AnalyticsView';
 import { CameraManagement } from './CameraManagement';
-import { AIFeedbackSection } from './AIFeedbackSection';
 // ...existing code...
 import { UserManagement } from './UserManagement';
 import { SystemHealthView } from './SystemHealthView';
-import { AIModelManagement } from './AIModelManagement';
 import {
   LayoutDashboard,
   AlertCircle,
   Map,
   BarChart3,
   Camera,
-  Brain,
   Bell,
   Users,
   Activity,
-  Cpu,
 } from 'lucide-react';
 
 interface AdminDashboardProps {
@@ -38,8 +34,6 @@ export function AdminDashboard({ onLogout }: AdminDashboardProps) {
     { id: 'cameras', label: 'Cameras', icon: Camera },
     { id: 'users', label: 'Users', icon: Users },
     { id: 'system-health', label: 'System Health', icon: Activity },
-    { id: 'ai-models', label: 'AI Models', icon: Cpu },
-    { id: 'ai-feedback', label: 'AI Feedback', icon: Brain },
     { id: 'notifications', label: 'Notifications', icon: Bell },
   ];
 
@@ -59,10 +53,6 @@ export function AdminDashboard({ onLogout }: AdminDashboardProps) {
         return <UserManagement />;
       case 'system-health':
         return <SystemHealthView />;
-      case 'ai-models':
-        return <AIModelManagement />;
-      case 'ai-feedback':
-        return <AIFeedbackSection />;
       // Notifications tab merged into incidents
       default:
         return <DashboardHome role="admin" />;

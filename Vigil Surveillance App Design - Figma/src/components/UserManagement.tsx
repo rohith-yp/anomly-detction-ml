@@ -51,7 +51,7 @@ import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from './ui
 export function UserManagement() {
   const [searchQuery, setSearchQuery] = useState('');
   const [roleFilter, setRoleFilter] = useState('all');
-  const [selectedUser, setSelectedUser] = useState<number | null>(null);
+  const [selectedUser, setSelectedUser] = useState<number | string | null>(null);
   const [isMobileView, setIsMobileView] = useState(false);
   const { theme } = useTheme();
 
@@ -60,94 +60,70 @@ export function UserManagement() {
     const checkMobile = () => {
       setIsMobileView(window.innerWidth < 768);
     };
-    
+
     checkMobile();
     window.addEventListener('resize', checkMobile);
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  const users = [
-    {
-      id: 1,
-      name: 'Sarah Anderson',
-      email: 'sarah.anderson@vigil.com',
-      role: 'Admin',
-      status: 'active',
-      lastLogin: '2 hours ago',
-      phone: '+1 (555) 123-4567',
-      incidents: 142,
-    },
-    {
-      id: 2,
-      name: 'Michael Chen',
-      email: 'michael.chen@vigil.com',
-      role: 'Officer',
-      status: 'active',
-      lastLogin: '5 minutes ago',
-      phone: '+1 (555) 234-5678',
-      incidents: 89,
-    },
-    {
-      id: 3,
-      name: 'Jessica Martinez',
-      email: 'jessica.martinez@vigil.com',
-      role: 'Officer',
-      status: 'active',
-      lastLogin: '1 hour ago',
-      phone: '+1 (555) 345-6789',
-      incidents: 67,
-    },
-    {
-      id: 4,
-      name: 'David Thompson',
-      email: 'david.thompson@vigil.com',
-      role: 'Security',
-      status: 'active',
-      lastLogin: '10 minutes ago',
-      phone: '+1 (555) 456-7890',
-      incidents: 45,
-    },
-    {
-      id: 5,
-      name: 'Emily Rodriguez',
-      email: 'emily.rodriguez@vigil.com',
-      role: 'Admin',
-      status: 'active',
-      lastLogin: '3 hours ago',
-      phone: '+1 (555) 567-8901',
-      incidents: 156,
-    },
-    {
-      id: 6,
-      name: 'James Wilson',
-      email: 'james.wilson@vigil.com',
-      role: 'Officer',
-      status: 'active',
-      lastLogin: '30 minutes ago',
-      phone: '+1 (555) 678-9012',
-      incidents: 78,
-    },
-    {
-      id: 7,
-      name: 'Linda Garcia',
-      email: 'linda.garcia@vigil.com',
-      role: 'Security',
-      status: 'active',
-      lastLogin: '15 minutes ago',
-      phone: '+1 (555) 789-0123',
-      incidents: 34,
-    },
-    {
-      id: 8,
-      name: 'Robert Brown',
-      email: 'robert.brown@vigil.com',
-      role: 'Officer',
-      status: 'inactive',
-      lastLogin: '2 days ago',
-      phone: '+1 (555) 890-1234',
-      incidents: 52,
-    },
-  ];
+  type UserData = {
+    id: number | string;
+    name: string;
+    email: string;
+    role: string;
+    status: string;
+    lastLogin: string;
+    phone: string;
+    incidents: number;
+  };
+
+  const API_URL = (import.meta as any).env.VITE_API_URL || '';
+  const [users, setUsers] = useState<UserData[]>([]);
+  const [newName, setNewName] = useState('');
+  const [newEmail, setNewEmail] = useState('');
+  const [newPhone, setNewPhone] = useState('');
+  const [newRole, setNewRole] = useState('officer');
+  const [isAddOpen, setIsAddOpen] = useState(false);
+
+  const fetchUsers = async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/users`);
+      if (res.ok) {
+        setUsers(await res.json());
+      }
+    } catch (e) {
+      console.error(e);
+    }
+  };
+
+  useEffect(() => {
+    fetchUsers();
+  }, []);
+
+  const handleAddUser = async () => {
+    if (!newName || !newEmail) {
+      toast.error('Please fill required fields');
+      return;
+    }
+    try {
+      const res = await fetch(`${API_URL}/api/users`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ name: newName, email: newEmail, phone: newPhone, role: newRole, password: 'password123' })
+      });
+      if (res.ok) {
+        toast.success("User added successfully. Password is 'password123'.");
+        setIsAddOpen(false);
+        setNewName(''); setNewEmail(''); setNewPhone('');
+        fetchUsers();
+      } else {
+        const data = await res.json();
+        toast.error(data.error || "Failed to add user");
+      }
+    } catch (e) {
+      toast.error("Network error");
+    }
+  };
 
   const filteredUsers = users.filter((user) => {
     if (roleFilter !== 'all' && user.role !== roleFilter) return false;
@@ -217,7 +193,7 @@ export function UserManagement() {
             <div className="flex-1 min-w-0">
               <div className="flex items-center gap-2 mb-1">
                 <p className="font-semibold text-sm truncate">{user.name}</p>
-                <Badge 
+                <Badge
                   className={`${getRoleBadgeStyle(user.role)} text-xs px-2 py-0.5`}
                 >
                   {getRoleIcon(user.role)}
@@ -264,7 +240,7 @@ export function UserManagement() {
                     <p className="text-sm text-muted-foreground">{user.email}</p>
                   </div>
                 </div>
-                
+
                 <div className="grid grid-cols-2 gap-4">
                   <div>
                     <Label className="text-xs text-muted-foreground">Role</Label>
@@ -275,44 +251,43 @@ export function UserManagement() {
                   </div>
                   <div>
                     <Label className="text-xs text-muted-foreground">Status</Label>
-                    <Badge className={`${
-                      user.status === 'active'
+                    <Badge className={`${user.status === 'active'
                         ? 'bg-green-100 text-green-800 border-green-200 dark:bg-green-500/20 dark:text-green-400 dark:border-green-500/30 mt-1'
                         : 'bg-gray-100 text-gray-800 border-gray-200 dark:bg-gray-500/20 dark:text-gray-400 dark:border-gray-500/30 mt-1'
-                    }`}>
+                      }`}>
                       {user.status}
                     </Badge>
                   </div>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Phone</Label>
                   <p className="text-sm">{user.phone}</p>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Last Login</Label>
                   <p className="text-sm">{user.lastLogin}</p>
                 </div>
-                
+
                 <div className="space-y-2">
                   <Label className="text-xs text-muted-foreground">Incidents Handled</Label>
                   <p className="text-sm font-semibold">{user.incidents}</p>
                 </div>
-                
+
                 <div className="flex gap-2 pt-4">
-                  <Button 
-                    size="sm" 
-                    variant="outline" 
+                  <Button
+                    size="sm"
+                    variant="outline"
                     className="flex-1"
                     onClick={() => handleEditUser(user.id)}
                   >
                     <Edit className="h-4 w-4 mr-2" />
                     Edit
                   </Button>
-                  <Button 
-                    size="sm" 
-                    variant="destructive" 
+                  <Button
+                    size="sm"
+                    variant="destructive"
                     className="flex-1"
                     onClick={() => handleDeleteUser(user.id)}
                   >
@@ -324,7 +299,7 @@ export function UserManagement() {
             </SheetContent>
           </Sheet>
         </div>
-        
+
         <div className="flex items-center justify-between mt-3 pt-3 border-t">
           <div className="text-xs text-muted-foreground">
             Last login: {user.lastLogin}
@@ -368,7 +343,7 @@ export function UserManagement() {
               {filteredUsers.length} users • Manage system access
             </p>
           </div>
-          <Dialog>
+          <Dialog open={isAddOpen} onOpenChange={setIsAddOpen}>
             <DialogTrigger asChild>
               <Button size="sm" className="bg-blue-600 hover:bg-blue-700 text-white">
                 <Plus className="w-4 h-4" />
@@ -379,7 +354,7 @@ export function UserManagement() {
               <DialogHeader>
                 <DialogTitle className="text-lg">Add New User</DialogTitle>
                 <DialogDescription className="text-muted-foreground text-sm">
-                  Create a new user account
+                  Create a new user account (Default password: password123)
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-3 mt-4">
@@ -387,6 +362,7 @@ export function UserManagement() {
                   <Label className="text-foreground text-sm">Full Name</Label>
                   <Input
                     placeholder="Full name"
+                    value={newName} onChange={e => setNewName(e.target.value)}
                     className="bg-background border-border text-foreground text-sm h-9"
                   />
                 </div>
@@ -395,6 +371,7 @@ export function UserManagement() {
                   <Input
                     type="email"
                     placeholder="user@vigil.com"
+                    value={newEmail} onChange={e => setNewEmail(e.target.value)}
                     className="bg-background border-border text-foreground text-sm h-9"
                   />
                 </div>
@@ -403,12 +380,13 @@ export function UserManagement() {
                   <Input
                     type="tel"
                     placeholder="Phone number"
+                    value={newPhone} onChange={e => setNewPhone(e.target.value)}
                     className="bg-background border-border text-foreground text-sm h-9"
                   />
                 </div>
                 <div className="space-y-1.5">
                   <Label className="text-foreground text-sm">Role</Label>
-                  <Select>
+                  <Select value={newRole} onValueChange={setNewRole}>
                     <SelectTrigger className="bg-background border-border text-foreground text-sm h-9">
                       <SelectValue placeholder="Select role" />
                     </SelectTrigger>
@@ -419,7 +397,7 @@ export function UserManagement() {
                     </SelectContent>
                   </Select>
                 </div>
-                <Button className="w-full bg-blue-600 hover:bg-blue-700 text-white h-9">
+                <Button onClick={handleAddUser} className="w-full bg-blue-600 hover:bg-blue-700 text-white h-9">
                   Create User
                 </Button>
               </div>
@@ -438,7 +416,7 @@ export function UserManagement() {
                   <Users className="w-4 h-4 text-blue-600 dark:text-blue-400" />
                 </div>
                 <div>
-                  <div className="text-lg font-semibold text-foreground">8</div>
+                  <div className="text-lg font-semibold text-foreground">{users.length}</div>
                   <div className="text-xs text-muted-foreground">Total Users</div>
                 </div>
               </div>
@@ -452,7 +430,7 @@ export function UserManagement() {
                   <Shield className="w-4 h-4 text-green-600 dark:text-green-400" />
                 </div>
                 <div>
-                  <div className="text-lg font-semibold text-foreground">7</div>
+                  <div className="text-lg font-semibold text-foreground">{users.filter(u => u.status === 'active').length}</div>
                   <div className="text-xs text-muted-foreground">Active</div>
                 </div>
               </div>
@@ -466,7 +444,7 @@ export function UserManagement() {
                   <Eye className="w-4 h-4 text-amber-600 dark:text-amber-400" />
                 </div>
                 <div>
-                  <div className="text-lg font-semibold text-foreground">4</div>
+                  <div className="text-lg font-semibold text-foreground">{users.filter(u => u.role === 'Officer').length}</div>
                   <div className="text-xs text-muted-foreground">Officers</div>
                 </div>
               </div>
@@ -480,7 +458,7 @@ export function UserManagement() {
                   <Lock className="w-4 h-4 text-purple-600 dark:text-purple-400" />
                 </div>
                 <div>
-                  <div className="text-lg font-semibold text-foreground">2</div>
+                  <div className="text-lg font-semibold text-foreground">{users.filter(u => u.role === 'Security').length}</div>
                   <div className="text-xs text-muted-foreground">Security</div>
                 </div>
               </div>

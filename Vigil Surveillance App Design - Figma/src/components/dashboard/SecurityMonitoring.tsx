@@ -114,7 +114,7 @@ export function SecurityMonitoring() {
       status: 'on-break',
       location: 'Commercial Area',
       lastVerified: '8:30 AM',
-      assignedOfficer: 'Officer Smith',
+      assignedOfficer: 'Officer User',
       performance: {
         avgResponse: 7.2,
         incidentsHandled: 31,

@@ -19,13 +19,15 @@ function SecurityApp() {
     // Optional: check localStorage for persistence if you want
   }, []);
 
-  const handleLogin = (role: UserRole) => {
+  const handleLogin = (role: UserRole, signedInName?: string) => {
     setCurrentRole(role);
     setIsAuthenticated(true);
     setCurrentView('live');
-    if (role === 'admin') setUserName('Admin User');
-    else if (role === 'officer') setUserName('Officer Smith');
-    else setUserName('Chief Martinez');
+    if (signedInName) {
+      setUserName(signedInName);
+    } else if (role === 'admin') setUserName('Admin User');
+    else if (role === 'officer') setUserName('Officer User');
+    else setUserName('Security User');
   };
 
   const handleLogout = () => {
@@ -64,9 +66,10 @@ export default function App() {
       <BrowserRouter>
         <Routes>
           <Route path="/" element={<LandingPage />} />
+          <Route path="/landing" element={<LandingPage />} />
           <Route path="/app" element={<SecurityApp />} />
           {/* Fallback */}
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to="/app" replace />} />
         </Routes>
       </BrowserRouter>
     </ThemeProvider>

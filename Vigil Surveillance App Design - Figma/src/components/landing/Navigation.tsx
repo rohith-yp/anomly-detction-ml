@@ -119,9 +119,7 @@ export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
               whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => scrollToSection('features')}
-              className={`transition-colors relative group ${
-                theme === 'dark' ? 'text-[#cbd5e1] hover:text-[#06b6d4]' : 'text-gray-600 hover:text-[#06b6d4]'
-              }`}
+              className="transition-colors relative group font-bold text-[#06b6d4] hover:text-[#0ea5e9]"
             >
               Features
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] group-hover:w-full transition-all duration-300" />
@@ -130,9 +128,7 @@ export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
               whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => scrollToSection('use-cases')}
-              className={`transition-colors relative group ${
-                theme === 'dark' ? 'text-[#cbd5e1] hover:text-[#06b6d4]' : 'text-gray-600 hover:text-[#06b6d4]'
-              }`}
+              className="transition-colors relative group font-bold text-[#06b6d4] hover:text-[#0ea5e9]"
             >
               Use Cases
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] group-hover:w-full transition-all duration-300" />
@@ -141,9 +137,7 @@ export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
               whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => scrollToSection('technology')}
-              className={`transition-colors relative group ${
-                theme === 'dark' ? 'text-[#cbd5e1] hover:text-[#06b6d4]' : 'text-gray-600 hover:text-[#06b6d4]'
-              }`}
+              className="transition-colors relative group font-bold text-[#06b6d4] hover:text-[#0ea5e9]"
             >
               Technology
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] group-hover:w-full transition-all duration-300" />
@@ -152,9 +146,7 @@ export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
               whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => scrollToSection('team')}
-              className={`transition-colors relative group ${
-                theme === 'dark' ? 'text-[#cbd5e1] hover:text-[#06b6d4]' : 'text-gray-600 hover:text-[#06b6d4]'
-              }`}
+              className="transition-colors relative group font-bold text-[#06b6d4] hover:text-[#0ea5e9]"
             >
               Technology & Expertise
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] group-hover:w-full transition-all duration-300" />
@@ -164,18 +156,21 @@ export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
           {/* Actions */}
           <div className="flex items-center space-x-4">
             <motion.button
-              whileHover={{ scale: 1.1, rotate: 180 }}
-              whileTap={{ scale: 0.9 }}
+              whileHover={{ scale: 1.13, rotate: 180 }}
+              whileTap={{ scale: 0.93 }}
               onClick={toggleTheme}
-              className={`p-2 rounded-lg transition-colors ${
-                theme === 'dark' ? 'hover:bg-[#06b6d4]/10' : 'hover:bg-[#06b6d4]/10'
-              }`}
+              className={`p-2 rounded-full border-2 shadow-md transition-all duration-300
+                border-transparent bg-gradient-to-br from-[#06b6d4]/30 to-[#0ea5e9]/30
+                hover:border-[#06b6d4] hover:shadow-[0_0_12px_2px_rgba(6,182,212,0.25)]
+                focus:outline-none focus:ring-2 focus:ring-[#06b6d4]/60
+                ${theme === 'dark' ? 'bg-[#18181b]/80' : 'bg-white/80'}`}
               aria-label="Toggle theme"
+              style={{ boxShadow: '0 2px 12px 0 rgba(6,182,212,0.10)' }}
             >
               {theme === 'dark' ? (
-                <Sun className="w-5 h-5 text-[#06b6d4]" />
+                <Sun className="w-6 h-6 text-[#06b6d4] drop-shadow-[0_0_4px_#06b6d4]" />
               ) : (
-                <Moon className="w-5 h-5 text-[#06b6d4]" />
+                <Moon className="w-6 h-6 text-[#06b6d4] drop-shadow-[0_0_4px_#06b6d4]" />
               )}
             </motion.button>
             
