@@ -1,80 +1,94 @@
+# Run Commands
 
-# VIGIL RUN COMMANDS
+## Launcher
 
-## Frontend (React/Vite)
+Demo mode:
 
-1. Open a terminal.
-2. Change directory to the React app:
+```powershell
+.\start-vigil.ps1 -Mode demo_local
+```
 
-	```powershell
-	cd "S:\GRAD PROJECT\VIGIL\Vigil Surveillance App Design - Figma"
-	npm install  # Only needed once if dependencies change
-	```
+Customer mode:
 
-3. Start the frontend:
+```powershell
+$env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
+$env:DATABASE_URL = "postgresql://<db_user>:<db_password>@127.0.0.1:5432/vigil"
+.\start-vigil.ps1 -Mode customer_local
+```
 
-	```powershell
-	npm run dev
-	```
+Replace `<db_user>` and `<db_password>` with the real values. Do not keep the angle brackets, and percent-encode reserved URL characters in the password such as `#` to `%23`.
 
-	- App will be available at: http://localhost:5173/ (or similar, check output)
-	- Output should show: `VITE vX.X.X` and `Local: http://localhost:5173/`
+Pi-lite mode:
 
----
+```powershell
+$env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
+.\start-vigil.ps1 -Mode pi_lite
+```
 
-## Backend (Flask)
+Skip dependency/bootstrap work if the environment is already prepared:
 
-**CRITICAL:** Must be run from the PROJECT ROOT (`S:\GRAD PROJECT\VIGIL`) as a module.
+```powershell
+.\start-vigil.ps1 -Mode demo_local -SkipBootstrap
+```
 
-1. Open a new terminal.
-2. Change directory to the **ROOT** folder:
+The launcher seeds the supported demo users automatically in `demo_local`.
 
-	```powershell
-	cd "S:\GRAD PROJECT\VIGIL"
-	```
+## Bootstrap
 
-3. Activate your Python environment (if needed):
+```powershell
+.\scripts\bootstrap.ps1 -Mode demo_local
+$env:DATABASE_URL = "postgresql://<db_user>:<db_password>@127.0.0.1:5432/vigil"
+.\scripts\bootstrap.ps1 -Mode customer_local
+$env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
+.\scripts\bootstrap.ps1 -Mode pi_lite
+```
 
-	```powershell
-	# Example for local venv
-	.\venv\Scripts\Activate.ps1
-	```
+## Preflight
 
-4. Start the backend as a module:
+```powershell
+python -m scripts.preflight run --mode demo_local
+python -m scripts.preflight run --mode customer_local
+python -m scripts.preflight run --mode pi_lite
+```
 
-	```powershell
-	python -m backend.app
-	```
+## Demo Data
 
-	- Output should show: `Simulator started` and Flask running on port 5000.
-	- API available at: http://localhost:5000/
-	- **DO NOT** run `python app.py` from inside the `backend` folder. This will fail imports.
+```powershell
+python -m scripts.demo_data --mode demo_local seed
+python -m scripts.demo_data --mode demo_local reset
+python -m scripts.demo_data --mode demo_local reset --include-media --include-reports
+```
 
----
+## Backend
 
-## Health Checks
+```powershell
+python -m alembic upgrade head
+python -m backend.app
+```
 
-- Frontend: http://localhost:5173/ (or port shown in terminal)
-- Backend Status: http://localhost:5000/api/live-status
-- Incidents API: http://localhost:5000/api/incidents
+## Frontend
 
----
+```powershell
+cd frontend
+npm install
+npm run typecheck
+npm run lint
+npm run build
+npm run dev
+```
 
-## Troubleshooting
+## Tests
 
-- **Backend Module Error:** If you see `ModuleNotFoundError`, make sure you are in `S:\GRAD PROJECT\VIGIL` and running `python -m backend.app`.
-- **Port Conflicts:** Ensure port 5000 (backend) and 5173 (frontend) are free.
-- **Environment:** Ensure `.env` files are correctly placed if used.
+```powershell
+python -m pytest -q
+```
 
----
+## URLs
 
-## Quick Reference
+- Frontend: `http://localhost:3000`
+- Backend: `http://127.0.0.1:5000`
+- Backend health: `http://127.0.0.1:5000/api/health`
 
-- **Frontend:**
-  - `cd "Vigil Surveillance App Design - Figma"`
-  - `npm run dev`
+## Runbooks
 
-- **Backend:**
-  - `cd "S:\GRAD PROJECT\VIGIL"` (Root)
-  - `python -m backend.app`
-
+- `docs/runbooks/README.md`
