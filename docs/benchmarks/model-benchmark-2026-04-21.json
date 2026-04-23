@@ -1,0 +1,305 @@
+{
+  "generated_at": "2026-04-21T15:13:11.796431+00:00",
+  "runtime_mode": "customer_local",
+  "sample_video": "C:\\Users\\abdal\\AppData\\Local\\Temp\\vigil-benchmark-p_t9g_as\\benchmark-sample.mp4",
+  "hardware": {
+    "platform": "Windows-10-10.0.26200-SP0",
+    "python": "3.10.9",
+    "cpu": "Intel64 Family 6 Model 158 Stepping 10, GenuineIntel",
+    "physical_cores": 6,
+    "logical_cores": 12,
+    "memory_gb": 15.92
+  },
+  "registry": [
+    {
+      "id": "MODEL-FIRE-RESERVED",
+      "name": "Fire Detector (Reserved)",
+      "task": "fire",
+      "runtime": "onnx",
+      "artifact_path": "backend/models/fire_detector.onnx",
+      "config_path": null,
+      "threshold": 0.55,
+      "enabled": false,
+      "health_state": "degraded",
+      "details": {
+        "origin": "phase4-registry",
+        "primary_detector": true,
+        "artifact_contract_required": true,
+        "available": false,
+        "validation_errors": [
+          "Missing fire model artifact contract: C:\\Users\\abdal\\Downloads\\VIGIL\\backend\\models\\fire_detector.onnx"
+        ],
+        "loadable": false
+      },
+      "artifact_exists": false,
+      "config_exists": null,
+      "resolved_artifact_path": "C:\\Users\\abdal\\Downloads\\VIGIL\\backend\\models\\fire_detector.onnx",
+      "resolved_config_path": null,
+      "loadable": false,
+      "supported": false,
+      "validation_errors": [
+        "Missing fire model artifact contract: C:\\Users\\abdal\\Downloads\\VIGIL\\backend\\models\\fire_detector.onnx"
+      ],
+      "benchmark_report": "docs/benchmarks/model-benchmark-2026-04-21.json"
+    },
+    {
+      "id": "MODEL-CRASH-LSTM",
+      "name": "Vigil-Crash-LSTM",
+      "task": "crash",
+      "runtime": "pytorch",
+      "artifact_path": "backend/ai/crash_detector/mobilenetv2_lstm_finetuned.pt",
+      "config_path": null,
+      "threshold": 0.3,
+      "enabled": true,
+      "health_state": "active",
+      "details": {
+        "origin": "phase4-registry",
+        "primary_detector": true,
+        "validation_errors": [],
+        "loadable": true,
+        "last_event": "crash",
+        "last_latency_ms": 403
+      },
+      "artifact_exists": true,
+      "config_exists": null,
+      "resolved_artifact_path": "C:\\Users\\abdal\\Downloads\\VIGIL\\backend\\ai\\crash_detector\\mobilenetv2_lstm_finetuned.pt",
+      "resolved_config_path": null,
+      "loadable": true,
+      "supported": true,
+      "validation_errors": [],
+      "benchmark_report": "docs/benchmarks/model-benchmark-2026-04-21.json"
+    },
+    {
+      "id": "MODEL-VIOLENCE-V6",
+      "name": "Vigil-Violence-V6-TorchScript",
+      "task": "violence",
+      "runtime": "torchscript",
+      "artifact_path": "backend/models/violence_detector_v6_ts.pt",
+      "config_path": "backend/models/violence_detector_v6_config.json",
+      "threshold": 0.315,
+      "enabled": true,
+      "health_state": "active",
+      "details": {
+        "origin": "phase4-registry",
+        "primary_detector": true,
+        "validation_errors": [],
+        "loadable": true,
+        "last_event": "violence",
+        "last_latency_ms": 298
+      },
+      "artifact_exists": true,
+      "config_exists": true,
+      "resolved_artifact_path": "C:\\Users\\abdal\\Downloads\\VIGIL\\backend\\models\\violence_detector_v6_ts.pt",
+      "resolved_config_path": "C:\\Users\\abdal\\Downloads\\VIGIL\\backend\\models\\violence_detector_v6_config.json",
+      "loadable": true,
+      "supported": true,
+      "validation_errors": [],
+      "benchmark_report": "docs/benchmarks/model-benchmark-2026-04-21.json"
+    },
+    {
+      "id": "MODEL-PEOPLE-COUNTER",
+      "name": "YOLOv8n-PeopleCounter",
+      "task": "people_count",
+      "runtime": "ultralytics",
+      "artifact_path": "backend/models/yolov8n.pt",
+      "config_path": null,
+      "threshold": null,
+      "enabled": true,
+      "health_state": "active",
+      "details": {
+        "origin": "phase4-registry",
+        "primary_detector": false,
+        "auxiliary_only": true,
+        "sampling_strategy": "non_blocking",
+        "validation_errors": [],
+        "loadable": true,
+        "last_event": "people_count",
+        "last_latency_ms": 861
+      },
+      "artifact_exists": true,
+      "config_exists": null,
+      "resolved_artifact_path": "C:\\Users\\abdal\\Downloads\\VIGIL\\backend\\models\\yolov8n.pt",
+      "resolved_config_path": null,
+      "loadable": true,
+      "supported": true,
+      "validation_errors": [],
+      "benchmark_report": "docs/benchmarks/model-benchmark-2026-04-21.json"
+    }
+  ],
+  "results": [
+    {
+      "task": "violence",
+      "runs": 3,
+      "success_rate": 1.0,
+      "mean_wall_latency_ms": 1183.36,
+      "median_wall_latency_ms": 407.94,
+      "mean_model_latency_ms": 455.67,
+      "median_model_latency_ms": 389.0,
+      "target_latency_ms": 1800,
+      "statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "runtime": "torchscript",
+      "model_id": "MODEL-VIOLENCE-V6",
+      "model_name": "Vigil-Violence-V6-TorchScript",
+      "health_state": "active",
+      "artifact_path": "backend/models/violence_detector_v6_ts.pt",
+      "sample_output": {
+        "task": "violence",
+        "source": "benchmark",
+        "event": "violence",
+        "confidence": 0.468,
+        "threshold": 0.315,
+        "is_incident": true,
+        "success": true,
+        "model_id": "MODEL-VIOLENCE-V6",
+        "model_name": "Vigil-Violence-V6-TorchScript",
+        "runtime": "torchscript",
+        "artifact_path": "backend/models/violence_detector_v6_ts.pt",
+        "config_path": "backend/models/violence_detector_v6_config.json",
+        "health_state": "active",
+        "latency_ms": 298,
+        "timestamp": 1776784382.0418036,
+        "detections": [
+          {
+            "label": "violence",
+            "confidence": 0.468
+          }
+        ],
+        "metadata": {
+          "score": 0.468
+        },
+        "error": null,
+        "health_details": {
+          "last_event": "violence",
+          "last_latency_ms": 298,
+          "validation_errors": []
+        }
+      },
+      "errors": [],
+      "recommendations": []
+    },
+    {
+      "task": "crash",
+      "runs": 3,
+      "success_rate": 1.0,
+      "mean_wall_latency_ms": 1189.13,
+      "median_wall_latency_ms": 450.28,
+      "mean_model_latency_ms": 486.0,
+      "median_model_latency_ms": 430.0,
+      "target_latency_ms": 1800,
+      "statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "runtime": "pytorch",
+      "model_id": "MODEL-CRASH-LSTM",
+      "model_name": "Vigil-Crash-LSTM",
+      "health_state": "active",
+      "artifact_path": "backend/ai/crash_detector/mobilenetv2_lstm_finetuned.pt",
+      "sample_output": {
+        "task": "crash",
+        "source": "benchmark",
+        "event": "crash",
+        "confidence": 0.3774943947792053,
+        "threshold": 0.3,
+        "is_incident": true,
+        "success": true,
+        "model_id": "MODEL-CRASH-LSTM",
+        "model_name": "Vigil-Crash-LSTM",
+        "runtime": "pytorch",
+        "artifact_path": "backend/ai/crash_detector/mobilenetv2_lstm_finetuned.pt",
+        "config_path": null,
+        "health_state": "active",
+        "latency_ms": 403,
+        "timestamp": 1776784385.5996118,
+        "detections": [
+          {
+            "label": "crash",
+            "confidence": 0.3774943947792053
+          }
+        ],
+        "metadata": {
+          "normal_prob": 0.6225056052207947,
+          "accident_prob": 0.3774943947792053,
+          "frames_sampled": 16,
+          "input_size": 224
+        },
+        "error": null,
+        "health_details": {
+          "last_event": "crash",
+          "last_latency_ms": 403,
+          "validation_errors": []
+        }
+      },
+      "errors": [],
+      "recommendations": []
+    },
+    {
+      "task": "people_count",
+      "runs": 3,
+      "success_rate": 1.0,
+      "mean_wall_latency_ms": 2061.73,
+      "median_wall_latency_ms": 872.59,
+      "mean_model_latency_ms": 1378.67,
+      "median_model_latency_ms": 861.0,
+      "target_latency_ms": 1200,
+      "statuses": [
+        "ok",
+        "ok",
+        "ok"
+      ],
+      "runtime": "ultralytics",
+      "model_id": "MODEL-PEOPLE-COUNTER",
+      "model_name": "YOLOv8n-PeopleCounter",
+      "health_state": "active",
+      "artifact_path": "backend/models/yolov8n.pt",
+      "sample_output": {
+        "task": "people_count",
+        "source": "benchmark",
+        "event": "people_count",
+        "confidence": 0.0,
+        "threshold": null,
+        "is_incident": false,
+        "success": true,
+        "model_id": "MODEL-PEOPLE-COUNTER",
+        "model_name": "YOLOv8n-PeopleCounter",
+        "runtime": "ultralytics",
+        "artifact_path": "backend/models/yolov8n.pt",
+        "config_path": null,
+        "health_state": "active",
+        "latency_ms": 861,
+        "timestamp": 1776784391.7964313,
+        "detections": [
+          {
+            "label": "person",
+            "count": 0,
+            "peak_count": 0,
+            "confidence": 0.0
+          }
+        ],
+        "metadata": {
+          "people_count": 0,
+          "peak_people_count": 0,
+          "sampled_frames": 8,
+          "processed_frames": 15,
+          "frame_stride": 2
+        },
+        "error": null,
+        "health_details": {
+          "last_event": "people_count",
+          "last_latency_ms": 861,
+          "validation_errors": []
+        }
+      },
+      "errors": [],
+      "recommendations": [
+        "Tune sampling/window/FPS settings first to reduce detector work without changing the model family.",
+        "Only move to a smaller or replacement model after tuning and quantization options are exhausted."
+      ]
+    }
+  ]
+}
