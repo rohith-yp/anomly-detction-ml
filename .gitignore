@@ -16,8 +16,8 @@ backend/ai/models/saved_model.pb
 backend/ai/models/variables/
 backend/__pycache__/
 backend/venv/
-Vigil Surveillance App Design - Figma/node_modules/
-Vigil Surveillance App Design - Figma/dist/
+frontend/node_modules/
+frontend/dist/
 .DS_Store
 *.log
 
@@ -33,8 +33,16 @@ backend/models/
 !backend/models/.MODEL_PATHS.txt
 
 # Local environment and runtime artifacts
-Vigil Surveillance App Design - Figma/.env.local
-vigil.db
-vigil.db-shm
-vigil.db-wal
-
+frontend/.env.local
+start-vigil.local.psd1
+runtime/*.db
+runtime/*.db-shm
+runtime/*.db-wal
+backend/reports/*
+!backend/reports/.gitkeep
+backend/media/live/*
+!backend/media/live/.gitkeep
+backend/media/uploads/*
+!backend/media/uploads/.gitkeep
+backend/media/incidents/*
+!backend/media/incidents/.gitkeep
