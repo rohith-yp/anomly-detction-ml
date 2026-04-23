@@ -1,142 +1,335 @@
-# VIGIL System Startup Script
-# Starts backend and frontend servers in separate PowerShell windows.
+param(
+    [ValidateSet("demo_local", "customer_local", "pi_lite")]
+    [string]$Mode = "customer_local",
+    [switch]$SkipBootstrap,
+    [string]$AdminEmail = "",
+    [string]$AdminPassword = "",
+    [string]$AdminName = "Local Admin",
+    [string]$AdminPhone = "",
+    [switch]$UpdateAdminPassword,
+    [switch]$SyncDefaultUsers
+)
 
-$ErrorActionPreference = 'Stop'
-
-Write-Host "Starting VIGIL Surveillance System..." -ForegroundColor Cyan
-Write-Host ""
+$ErrorActionPreference = "Stop"
 
 $projectRoot = $PSScriptRoot
-$backendPath = Join-Path $projectRoot "backend"
-$frontendPath = Join-Path $projectRoot "Vigil Surveillance App Design - Figma"
+$frontendPath = Join-Path $projectRoot "frontend"
+$bootstrapScript = Join-Path $projectRoot "scripts\\bootstrap.ps1"
+$venvPython = Join-Path $projectRoot ".venv\\Scripts\\python.exe"
+$launcherConfigScript = Join-Path $projectRoot "scripts\\launcher_config.ps1"
 
-# Check Node.js
-$nodeAvailable = Get-Command node -ErrorAction SilentlyContinue
-if (-not $nodeAvailable) {
-    Write-Host "Node.js not found in PATH" -ForegroundColor Red
-    Write-Host "Adding Node.js to PATH for this session..." -ForegroundColor Yellow
-    $env:Path = "$env:Path;C:\Program Files\nodejs"
+if (Test-Path $launcherConfigScript) {
+    . $launcherConfigScript
+    $launcherConfig = Get-LauncherConfig -ProjectRoot $projectRoot
+    Apply-LauncherEnvironmentDefaults -Config $launcherConfig
 
-    $nodeAvailable = Get-Command node -ErrorAction SilentlyContinue
-    if (-not $nodeAvailable) {
-        Write-Host "Failed to find Node.js after PATH update. Install Node.js and retry." -ForegroundColor Red
-        exit 1
+    if (-not $PSBoundParameters.ContainsKey("Mode")) {
+        $Mode = Get-LauncherConfiguredMode -Config $launcherConfig -Fallback $Mode
+    }
+    if (-not $PSBoundParameters.ContainsKey("SyncDefaultUsers")) {
+        $SyncDefaultUsers = Get-LauncherConfigBoolean -Config $launcherConfig -Key "SyncDefaultUsers" -Fallback:$SyncDefaultUsers
     }
 }
 
-Write-Host "Node.js found: $(node -v)" -ForegroundColor Green
-Write-Host "npm found: $(npm -v)" -ForegroundColor Green
-Write-Host ""
+function Get-ConfiguredAuthSecret {
+    if (-not [string]::IsNullOrWhiteSpace($env:AUTH_SECRET_KEY)) {
+        return $env:AUTH_SECRET_KEY.Trim()
+    }
+    if (-not [string]::IsNullOrWhiteSpace($env:FLASK_SECRET_KEY)) {
+        return $env:FLASK_SECRET_KEY.Trim()
+    }
+    return ""
+}
 
-# Choose Python executable (prefer local venv)
-$venvPython = Join-Path $projectRoot ".venv\Scripts\python.exe"
+function Get-AuthSecretValidationError {
+    param(
+        [string]$Secret,
+        [switch]$RequireCustomerStrength
+    )
+
+    if ([string]::IsNullOrWhiteSpace($Secret)) {
+        if ($RequireCustomerStrength) {
+            return "AUTH_SECRET_KEY is required for customer_local. Demo-only temporary secrets are not allowed."
+        }
+        return $null
+    }
+
+    $normalized = $Secret.Trim()
+    $lowered = $normalized.ToLowerInvariant()
+    $weakValues = @(
+        "123456",
+        "12345678",
+        "change-me",
+        "changeme",
+        "customer-secret",
+        "demo-secret",
+        "dev-change-me",
+        "letmein",
+        "my-secret-key",
+        "password",
+        "qwerty",
+        "replace-with-a-real-secret",
+        "secret",
+        "temp-secret",
+        "temporary-secret",
+        "test-secret",
+        "your-secret-here"
+    )
+
+    if ($lowered -eq "dev-change-me") {
+        return "AUTH_SECRET_KEY must not use the insecure placeholder value 'dev-change-me'."
+    }
+
+    if (-not $RequireCustomerStrength) {
+        return $null
+    }
+
+    if ($weakValues -contains $lowered) {
+        return "AUTH_SECRET_KEY must not use a placeholder or guessable value for customer_local."
+    }
+    if ($normalized.Length -lt 16) {
+        return "AUTH_SECRET_KEY must be at least 16 characters for customer_local."
+    }
+    if ($normalized -match '^\d+$') {
+        return "AUTH_SECRET_KEY must not be numeric-only for customer_local."
+    }
+    $uniqueChars = @($normalized.ToCharArray() | Select-Object -Unique).Count
+    if ($uniqueChars -lt 4) {
+        return "AUTH_SECRET_KEY must contain enough variation to avoid trivial guessing for customer_local."
+    }
+
+    return $null
+}
+
+function Get-DatabaseValidationError {
+    param(
+        [string]$Mode
+    )
+
+    $databaseUrl = ""
+    if (-not [string]::IsNullOrWhiteSpace($env:DATABASE_URL)) {
+        $databaseUrl = $env:DATABASE_URL.Trim()
+    }
+
+    if ($Mode -ne "customer_local") {
+        return $null
+    }
+
+    if ([string]::IsNullOrWhiteSpace($databaseUrl)) {
+        return "customer_local requires DATABASE_URL to point to PostgreSQL. SQLite is reserved for demo_local and test-only boot paths."
+    }
+
+    $lowered = $databaseUrl.ToLowerInvariant()
+    if (
+        -not $lowered.StartsWith("postgres://") -and
+        -not $lowered.StartsWith("postgresql://") -and
+        -not $lowered.StartsWith("postgresql+psycopg://")
+    ) {
+        return "customer_local requires a PostgreSQL DATABASE_URL. SQLite is reserved for demo_local and test-only boot paths."
+    }
+
+    return $null
+}
+
 if (Test-Path $venvPython) {
     $pythonCmd = $venvPython
-    Write-Host "Using project venv python: $pythonCmd" -ForegroundColor Green
 } else {
-    $pythonAvailable = Get-Command python -ErrorAction SilentlyContinue
-    if (-not $pythonAvailable) {
-        Write-Host "Python not found in PATH" -ForegroundColor Red
-        Write-Host "Install Python 3.10+ and retry." -ForegroundColor Yellow
-        exit 1
-    }
     $pythonCmd = "python"
-    Write-Host "Using system python: $(python --version)" -ForegroundColor Green
 }
-Write-Host ""
 
-if (-not (Test-Path $backendPath)) {
-    Write-Host "Backend folder not found at: $backendPath" -ForegroundColor Red
+$authSecret = Get-ConfiguredAuthSecret
+$authSecretError = Get-AuthSecretValidationError -Secret $authSecret -RequireCustomerStrength:($Mode -ne "demo_local")
+if ($authSecretError) {
+    Write-Host $authSecretError -ForegroundColor Red
+    if ($Mode -ne "demo_local") {
+        Write-Host "Set AUTH_SECRET_KEY to a 16+ character secret, then rerun start-vigil.ps1." -ForegroundColor Yellow
+    }
     exit 1
 }
-if (-not (Test-Path $frontendPath)) {
-    Write-Host "Frontend folder not found at: $frontendPath" -ForegroundColor Red
+
+$databaseError = Get-DatabaseValidationError -Mode $Mode
+if ($databaseError) {
+    Write-Host $databaseError -ForegroundColor Red
     exit 1
 }
 
-Write-Host "Backend:  $backendPath" -ForegroundColor Gray
-Write-Host "Frontend: $frontendPath" -ForegroundColor Gray
-Write-Host ""
+if (-not [string]::IsNullOrWhiteSpace($AdminEmail) -and [string]::IsNullOrWhiteSpace($AdminPassword)) {
+    Write-Host "AdminEmail was provided without AdminPassword. Pass both values or omit both." -ForegroundColor Red
+    exit 1
+}
 
-# Install Python dependencies
-$requirementsFile = Join-Path $projectRoot "requirements.txt"
-Write-Host "Checking Python dependencies..." -ForegroundColor Cyan
-if (Test-Path $requirementsFile) {
-    Write-Host "Installing Python packages (this may take a while)..." -ForegroundColor Yellow
-    & $pythonCmd -m pip install -q -r $requirementsFile
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "Python dependencies installed" -ForegroundColor Green
-    } else {
-        Write-Host "Some Python packages may have failed to install" -ForegroundColor Yellow
+if (-not [string]::IsNullOrWhiteSpace($AdminPassword) -and [string]::IsNullOrWhiteSpace($AdminEmail)) {
+    Write-Host "AdminPassword was provided without AdminEmail. Pass both values or omit both." -ForegroundColor Red
+    exit 1
+}
+
+if ($SyncDefaultUsers -and (-not [string]::IsNullOrWhiteSpace($AdminEmail) -or -not [string]::IsNullOrWhiteSpace($AdminPassword))) {
+    Write-Host "Use either -SyncDefaultUsers or -AdminEmail/-AdminPassword, not both." -ForegroundColor Red
+    exit 1
+}
+
+if ($Mode -eq "demo_local" -and [string]::IsNullOrWhiteSpace($authSecret)) {
+    $env:AUTH_SECRET_KEY = [guid]::NewGuid().ToString("N")
+    $authSecret = $env:AUTH_SECRET_KEY
+    Write-Host "Generated temporary AUTH_SECRET_KEY for demo_local." -ForegroundColor Yellow
+} elseif (-not [string]::IsNullOrWhiteSpace($authSecret)) {
+    $env:AUTH_SECRET_KEY = $authSecret
+}
+
+$modeEnv = if ($Mode -eq "demo_local") {
+    @{
+        VIGIL_MODE = "demo_local"
+        DEMO_MODE = "1"
+        DEMO_AUTH_ENABLED = "1"
+        DEMO_FEATURES_ENABLED = "1"
+        SEED_DEMO_USERS = "1"
+        ALLOW_SELF_REGISTER = "1"
+        PROTECT_DEMO_BOOKING_CREATE = "0"
+        OFFLINE_MODE_DEFAULT = "0"
+        ONLINE_MODE_LOCKED = "0"
+        SIMULATOR_ENABLED = "1"
+    }
+} elseif ($Mode -eq "pi_lite") {
+    @{
+        VIGIL_MODE = "pi_lite"
+        DEMO_MODE = "0"
+        DEMO_AUTH_ENABLED = "0"
+        DEMO_FEATURES_ENABLED = "0"
+        SEED_DEMO_USERS = "0"
+        ALLOW_SELF_REGISTER = "0"
+        PROTECT_DEMO_BOOKING_CREATE = "1"
+        OFFLINE_MODE_DEFAULT = "0"
+        ONLINE_MODE_LOCKED = "0"
+        SIMULATOR_ENABLED = "0"
     }
 } else {
-    Write-Host "requirements.txt not found, skipping Python dependency install" -ForegroundColor Yellow
-}
-Write-Host ""
-
-# Run Alembic migrations
-Write-Host "Running database migrations..." -ForegroundColor Cyan
-Push-Location $projectRoot
-& $pythonCmd -m alembic upgrade head
-if ($LASTEXITCODE -eq 0) {
-    Write-Host "Migrations applied" -ForegroundColor Green
-} else {
-    Write-Host "Migrations may have failed; check output above" -ForegroundColor Yellow
-}
-Pop-Location
-Write-Host ""
-
-# Install frontend dependencies
-Write-Host "Checking Node.js dependencies..." -ForegroundColor Cyan
-Push-Location $frontendPath
-if (-not (Test-Path "node_modules")) {
-    Write-Host "Installing Node.js packages..." -ForegroundColor Yellow
-    npm install
-    if ($LASTEXITCODE -eq 0) {
-        Write-Host "Node.js dependencies installed" -ForegroundColor Green
-    } else {
-        Write-Host "Failed to install Node.js dependencies" -ForegroundColor Red
-        Pop-Location
-        exit 1
+    @{
+        VIGIL_MODE = "customer_local"
+        DEMO_MODE = "0"
+        DEMO_AUTH_ENABLED = "0"
+        DEMO_FEATURES_ENABLED = "0"
+        SEED_DEMO_USERS = "0"
+        ALLOW_SELF_REGISTER = "0"
+        PROTECT_DEMO_BOOKING_CREATE = "1"
+        OFFLINE_MODE_DEFAULT = "0"
+        ONLINE_MODE_LOCKED = "0"
+        SIMULATOR_ENABLED = "0"
     }
-} else {
-    Write-Host "Node.js dependencies already installed" -ForegroundColor Green
 }
-Pop-Location
+
+foreach ($entry in $modeEnv.GetEnumerator()) {
+    Set-Item -Path ("Env:" + $entry.Key) -Value $entry.Value
+}
+
+Write-Host "Starting VIGIL ($Mode)..." -ForegroundColor Cyan
+Write-Host "Backend:  http://127.0.0.1:5000" -ForegroundColor Gray
+Write-Host "Frontend: http://localhost:3000" -ForegroundColor Gray
+if ($launcherConfig -and $launcherConfig.Count -gt 0) {
+    Write-Host "Loaded local launcher defaults from start-vigil.local.psd1" -ForegroundColor DarkGray
+}
 Write-Host ""
 
-# Start backend server in a new window
-Write-Host "Starting backend server..." -ForegroundColor Cyan
-    $backendCmd = "Set-Location '$projectRoot'; `$env:OFFLINE_MODE_DEFAULT='0'; `$env:ONLINE_MODE_LOCKED='0'; `$env:DEMO_AUTH_ENABLED='1'; `$env:DEMO_FEATURES_ENABLED='0'; `$env:FAST_BOOT='0'; `$env:DB_AUTO_CREATE='0'; Write-Host 'VIGIL Backend Server' -ForegroundColor Green; & '$pythonCmd' -m backend.app"
+if (-not $SkipBootstrap) {
+    Write-Host "Running bootstrap..." -ForegroundColor Cyan
+    & $bootstrapScript -Mode $Mode
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+    Write-Host ""
+}
+
+if ($Mode -eq "demo_local") {
+    Write-Host "Seeding supported demo users..." -ForegroundColor Cyan
+    & $pythonCmd -m scripts.demo_data --mode demo_local seed
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+    Write-Host ""
+} elseif ($SyncDefaultUsers) {
+    Write-Host "Syncing default local pilot users..." -ForegroundColor Cyan
+    & $pythonCmd -m scripts.user_admin --mode $Mode sync-defaults
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+    Write-Host ""
+} elseif (-not [string]::IsNullOrWhiteSpace($AdminEmail)) {
+    Write-Host "Ensuring customer admin user..." -ForegroundColor Cyan
+    $adminArgs = @(
+        "-m", "scripts.user_admin",
+        "--mode", $Mode,
+        "ensure",
+        "--email", $AdminEmail,
+        "--password", $AdminPassword,
+        "--name", $AdminName
+    )
+    if (-not [string]::IsNullOrWhiteSpace($AdminPhone)) {
+        $adminArgs += @("--phone", $AdminPhone)
+    }
+    if ($UpdateAdminPassword) {
+        $adminArgs += "--update-password"
+    }
+    & $pythonCmd @adminArgs
+    if ($LASTEXITCODE -ne 0) {
+        exit $LASTEXITCODE
+    }
+    Write-Host ""
+} elseif ($Mode -eq "customer_local") {
+    Write-Host "customer_local does not auto-seed local pilot users." -ForegroundColor Yellow
+    Write-Host "For the supported Vigil starter accounts, rerun with -SyncDefaultUsers or run:" -ForegroundColor Yellow
+    Write-Host "  python -m scripts.user_admin --mode customer_local sync-defaults" -ForegroundColor Gray
+    Write-Host "For a custom strong admin instead, run:" -ForegroundColor Yellow
+    Write-Host "  python -m scripts.user_admin --mode customer_local ensure --email you@example.com --password 'YourStrongPassword123!' --name 'Local Admin'" -ForegroundColor Gray
+    Write-Host ""
+}
+
+$backendEnvLines = @(
+    "`$env:VIGIL_MODE='$($modeEnv.VIGIL_MODE)'",
+    "`$env:DEMO_MODE='$($modeEnv.DEMO_MODE)'",
+    "`$env:DEMO_AUTH_ENABLED='$($modeEnv.DEMO_AUTH_ENABLED)'",
+    "`$env:DEMO_FEATURES_ENABLED='$($modeEnv.DEMO_FEATURES_ENABLED)'",
+    "`$env:SEED_DEMO_USERS='$($modeEnv.SEED_DEMO_USERS)'",
+    "`$env:ALLOW_SELF_REGISTER='$($modeEnv.ALLOW_SELF_REGISTER)'",
+    "`$env:PROTECT_DEMO_BOOKING_CREATE='$($modeEnv.PROTECT_DEMO_BOOKING_CREATE)'",
+    "`$env:OFFLINE_MODE_DEFAULT='$($modeEnv.OFFLINE_MODE_DEFAULT)'",
+    "`$env:ONLINE_MODE_LOCKED='$($modeEnv.ONLINE_MODE_LOCKED)'",
+    "`$env:SIMULATOR_ENABLED='$($modeEnv.SIMULATOR_ENABLED)'",
+    "`$env:AUTH_SECRET_KEY='$($authSecret)'"
+)
+
+$backendCmdParts = @("Set-Location '$projectRoot'") + $backendEnvLines + @(
+    "Write-Host 'VIGIL Backend ($Mode)' -ForegroundColor Green",
+    "& '$pythonCmd' -m backend.app"
+)
+$backendCmd = $backendCmdParts -join "; "
+
+$frontendCmd = @(
+    "Set-Location '$frontendPath'",
+    "`$env:VITE_API_URL='http://127.0.0.1:5000'",
+    "Write-Host 'VIGIL Frontend ($Mode)' -ForegroundColor Green",
+    "npm run dev"
+) -join "; "
+
+Write-Host "Launching backend window..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $backendCmd -WindowStyle Normal
 
-Write-Host "Waiting for backend to start..." -ForegroundColor Yellow
+Write-Host "Waiting for backend health..." -ForegroundColor Yellow
 Start-Sleep -Seconds 5
 
 try {
     Invoke-WebRequest -Uri "http://127.0.0.1:5000/api/health" -Method GET -UseBasicParsing -TimeoutSec 3 | Out-Null
-    Write-Host "Backend is running at http://127.0.0.1:5000" -ForegroundColor Green
+    Write-Host "Backend is reachable at http://127.0.0.1:5000" -ForegroundColor Green
 } catch {
-    Write-Host "Backend may still be starting; check the backend window" -ForegroundColor Yellow
+    Write-Host "Backend may still be starting; check the spawned backend window." -ForegroundColor Yellow
 }
-Write-Host ""
 
-# Start frontend server in a new window
-Write-Host "Starting frontend server..." -ForegroundColor Cyan
-$frontendCmd = "Set-Location '$frontendPath'; Write-Host 'VIGIL Frontend Server' -ForegroundColor Green; npm run dev"
+Write-Host ""
+Write-Host "Launching frontend window..." -ForegroundColor Cyan
 Start-Process powershell -ArgumentList "-NoExit", "-Command", $frontendCmd -WindowStyle Normal
 
-Write-Host "Waiting for frontend to start..." -ForegroundColor Yellow
-Start-Sleep -Seconds 5
 Write-Host ""
-
-Write-Host "VIGIL system started" -ForegroundColor Green
-Write-Host "Backend API:  http://127.0.0.1:5000" -ForegroundColor Cyan
-Write-Host "Frontend App: http://localhost:3000" -ForegroundColor Cyan
-Write-Host ""
-Write-Host "Press Ctrl+C to stop this launcher (servers keep running)." -ForegroundColor Gray
-Write-Host "Close spawned PowerShell windows to stop backend/frontend." -ForegroundColor Gray
-Write-Host ""
+Write-Host "VIGIL launcher complete." -ForegroundColor Green
+Write-Host "Mode: $Mode" -ForegroundColor Cyan
+Write-Host "Press Ctrl+C to stop the launcher. Close the spawned windows to stop the services." -ForegroundColor Gray
 
 while ($true) {
     Start-Sleep -Seconds 10
