@@ -1,211 +1,96 @@
-# 🚀 VIGIL - Quick Start Guide
+# Quick Start
 
-## ✅ What's Running
+## 1. Pick A Mode
 
-### Backend (Flask)
-- **URL**: http://127.0.0.1:5000
-- **Status**: Running with 12 live cameras
-- **AI Models**: Violence, Crash, Weapon detection active
-- **Video Rotation**: Auto-rotating every few seconds
+- `demo_local`: easiest local boot, temporary auth secret allowed
+- `customer_local`: closer to a real deployment, requires a real `AUTH_SECRET_KEY` with at least 16 non-placeholder characters and a PostgreSQL `DATABASE_URL`
+- `pi_lite`: non-demo lightweight local profile, requires a real `AUTH_SECRET_KEY`, uses SQLite by default, and keeps the simulator off unless explicitly enabled
 
-### Frontend (React)
-- **URL**: http://localhost:3001
-- **Status**: Beautiful Figma design UI
-- **Theme**: Dark/Light mode switching
-- **Sound Effects**: Your friend's sound effects integrated ✅
+## 2. Run Bootstrap
 
-### Landing Page
-- **File**: `pages/landing.html`
-- **Login Button**: Now links to React app (http://localhost:3001)
+Demo mode:
 
----
-
-## 🎯 What Was Done
-
-### 1. Sound Effects ✅
-- Copied sound URLs from your friend's frontend
-- **Emergency Sound**: `https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3`
-- **Notification Sound**: `https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3`
-- Integrated into React app's incident detection system
-- Critical/High incidents play emergency sound
-- Medium/Low incidents play notification sound
-
-### 2. Landing Page Integration ✅
-- Updated "Login" button to point to React app
-- Old link: `../index.html` (removed)
-- New link: `http://localhost:3001`
-
-### 3. Cleanup ✅
-Removed old files:
-- ❌ `index.html` (old login page)
-- ❌ All `.md` documentation files (kept README.md)
-- ❌ `__pycache__` folders
-- ✅ Kept `backend/` folder (needed for API)
-- ✅ Kept `pages/` folder (landing page)
-- ✅ Kept `Videos/` folder (AI training data)
-
----
-
-## 🎨 Features Available
-
-### In React App (http://localhost:3001):
-
-**Login Screen**
-- Choose role: Admin, Officer, or Security Authority
-- Beautiful animated UI
-
-**Admin Dashboard**
-- Live camera wall (will connect to backend next)
-- Analytics dashboard
-- Camera management
-- User management
-- AI model controls
-- System health monitoring
-- Notification center
-
-**Officer Dashboard**
-- Active incidents feed
-- Live camera monitoring
-- Reports and analytics
-- Map view
-
-**Security Authority Dashboard**
-- Emergency incident overview
-- High-level analytics
-- System-wide monitoring
-
-### In Landing Page:
-- Beautiful marketing page
-- Feature showcase
-- Demo request form
-- Login button → React app
-
----
-
-## 📋 Next Steps
-
-### Phase 1: Connect Live Cameras (30 min)
-- Update LiveCameraGrid component to fetch from `/api/live-status`
-- Display real video feeds
-- Show AI confidence scores
-- Highlight cameras with active incidents
-
-### Phase 2: Real-time Incidents (20 min)
-- Connect IncidentFeed to backend data
-- Display actual AI detections
-- Show violence/crash/weapon events
-- Play sound alerts automatically
-
-### Phase 3: Analytics Integration (30 min)
-- Connect charts to real backend data
-- Display actual detection statistics
-- Show camera performance metrics
-
-### Phase 4: Polish (20 min)
-- Test all features
-- Verify theme switching
-- Check sound alerts
-- Ensure responsive design
-
----
-
-## 🔥 How to Access Everything
-
-1. **Landing Page**:
-   - Open: `pages/landing.html` in browser
-   - Click "Login" button → Goes to React app
-
-2. **React App**:
-   - Direct: http://localhost:3001
-   - Choose a role and explore the UI
-
-3. **Backend API**:
-   - Test: http://127.0.0.1:5000
-   - Live cameras: http://127.0.0.1:5000/api/live-status
-
----
-
-## 🎵 Sound System
-
-The sound system uses your friend's sound effects:
-
-```typescript
-// Emergency (Critical/High severity)
-'https://assets.mixkit.co/active_storage/sfx/2869/2869-preview.mp3'
-
-// Notification (Medium/Low severity)
-'https://assets.mixkit.co/active_storage/sfx/2354/2354-preview.mp3'
-```
-
-**Volume**: 50% (adjustable)
-**When it plays**: Automatically when new incidents are detected
-
----
-
-## 📂 Current Workspace Structure
-
-```
-VIGIL/
-├── backend/                    ✅ Flask API (KEEP)
-│   ├── ai/                    AI detection models
-│   ├── services/              Camera & incident services
-│   └── app.py                 Main API server
-├── Vigil Surveillance App Design/ ✅ React Frontend (NEW)
-│   ├── src/
-│   │   ├── components/        UI components
-│   │   ├── services/          API integration ✅
-│   │   ├── hooks/             React hooks ✅
-│   │   └── App.tsx
-│   ├── .env                   Backend URL config ✅
-│   └── package.json
-├── pages/                      ✅ Landing Page (KEEP)
-│   └── landing.html           Updated with React link ✅
-├── Videos/                     ✅ Training Data (KEEP)
-├── css/                        ❌ Old CSS (can archive)
-├── js/                         ❌ Old JS (can archive)
-└── README.md                   ✅ Project README (KEEP)
-```
-
----
-
-## 🚨 Important Notes
-
-1. **Both servers must run**:
-   - Backend (port 5000) for AI detection
-   - React (port 3001) for UI
-
-2. **Sound may need permission**:
-   - Browser may block autoplay
-   - Click anywhere on page to enable
-
-3. **CORS is configured**:
-   - Flask has CORS enabled
-   - React can talk to backend
-
----
-
-## 🎯 Quick Commands
-
-### Start Backend:
 ```powershell
-cd "S:\GRAD PROJECT\VIGIL"
-.\venv\Scripts\Activate.ps1
+.\scripts\bootstrap.ps1 -Mode demo_local
+```
+
+Customer mode:
+
+```powershell
+$env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
+$env:DATABASE_URL = "postgresql://<db_user>:<db_password>@127.0.0.1:5432/vigil"
+.\scripts\bootstrap.ps1 -Mode customer_local
+```
+
+Replace `<db_user>` and `<db_password>` with the real PostgreSQL credentials for your local instance.
+Do not keep the angle brackets in the final value. If the password contains reserved URL characters such as `#`, encode them, for example `Balo248#` becomes `Balo248%23`.
+
+Pi-lite mode:
+
+```powershell
+$env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
+.\scripts\bootstrap.ps1 -Mode pi_lite
+```
+
+Bootstrap does four things:
+
+1. installs Python dependencies from `requirements.txt`
+2. installs frontend dependencies in `frontend`
+3. runs `python -m scripts.preflight run --mode ...`
+4. runs `python -m alembic upgrade head`
+
+## 3. Start The App
+
+Launcher:
+
+Demo:
+
+```powershell
+.\start-vigil.ps1 -Mode demo_local
+```
+
+Customer local first run:
+
+```powershell
+.\start-vigil.ps1 -Mode customer_local -SyncDefaultUsers
+```
+
+The launcher is the supported Phase 8 start flow. It runs bootstrap, migrations, preflight, demo-user seeding when the mode is `demo_local`, then starts backend and frontend windows.
+
+Or start each side manually.
+
+Backend:
+
+```powershell
 python -m backend.app
 ```
 
-### Start React Frontend:
+Frontend:
+
 ```powershell
-cd "S:\GRAD PROJECT\VIGIL\Vigil Surveillance App Design"
+cd frontend
+$env:VITE_API_URL = "http://127.0.0.1:5000"
 npm run dev
 ```
 
-### Open Landing Page:
-```
-Open: pages/landing.html
-```
+## 4. Open The Active URLs
 
----
+- Frontend: `http://localhost:3000`
+- Backend health: `http://127.0.0.1:5000/api/health`
 
-**Status**: ✅ Ready to use!
-**Next**: Connect real camera data to React app
+## Notes
 
+- `demo_local` and `customer_local` automatically sync bundled repo videos from `backend/data/retraining/true_positives/` into the camera/source catalog for recorded playback and detection demos.
+- `customer_local` will fail fast if `AUTH_SECRET_KEY` is missing or too weak.
+- `customer_local` will fail fast if `DATABASE_URL` is missing or not PostgreSQL.
+- `customer_local` does not auto-seed users unless you opt in with `-SyncDefaultUsers` or run `python -m scripts.user_admin --mode customer_local sync-defaults`.
+- Supported local pilot accounts are `admin@vigil.com` / `admin123`, `officer@vigil.com` / `officer123`, and `security@vigil.com` / `security123`.
+- If you prefer a custom strong admin instead, use `python -m scripts.user_admin --mode customer_local ensure ...` or pass `-AdminEmail/-AdminPassword/-AdminName` to `start-vigil.ps1`.
+- `pi_lite` will fail fast if `AUTH_SECRET_KEY` is missing or too weak.
+- `demo_local` may generate a temporary auth secret only for that local session.
+- Preflight will fail if required model artifacts or FFmpeg are missing.
+- Model weights are local install assets, not committed repo truth; install them at the paths listed in `backend/config.py`.
+- The only active frontend is `frontend/`.
+- The only active backend entry is `backend/app.py`.
+- Demo/dev SQLite now lives at `runtime/vigil.db`.
+- Operator runbooks live under `docs/runbooks/`.

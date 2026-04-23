@@ -59,12 +59,12 @@ Live Control → Hover over camera feed
 
 ### For Incidents:
 ```
-videoUrl: `http://127.0.0.1:5000/videos/{camera_id}_sample.mp4`
+videoUrl: `/api/media/incidents/{incident_id}/clip.mp4`
 ```
 
 ### For Live Cameras:
 ```
-videoUrl: comes from backend `/api/live-status` response
+videoUrl: comes from backend `/api/streams/{camera_id}/live` as an HLS manifest URL
 ```
 
 ---
