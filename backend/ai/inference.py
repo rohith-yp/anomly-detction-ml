@@ -1,27 +1,46 @@
-﻿"""Unified backend AI inference entrypoint."""
+"""Unified phase-4 detector orchestration entrypoint."""
 
 from __future__ import annotations
 
-from backend.ai.crash_detector import detect_crash
-from backend.ai.people_counter.yolov8 import detect_people_count
-from backend.ai.violence_detector import detect_violence
+import os
+from functools import lru_cache
+from pathlib import Path
+
+from flask import current_app, has_app_context
+
+from backend.ai.model_registry_service import ModelRegistryService
+from backend.runtime_profiles import resolve_runtime_mode
+
+
+def _bool_env(name: str) -> bool:
+    return (os.getenv(name) or "").strip().lower() in {"1", "true", "yes", "on"}
+
+
+@lru_cache(maxsize=1)
+def _default_model_registry_service() -> ModelRegistryService:
+    project_root = Path(__file__).resolve().parents[2]
+    return ModelRegistryService(
+        project_root=project_root,
+        runtime_mode=resolve_runtime_mode(default="customer_local"),
+        fast_boot=_bool_env("FAST_BOOT"),
+        unit_test=_bool_env("UNIT_TEST"),
+    )
+
+
+def model_registry_service() -> ModelRegistryService:
+    if has_app_context():
+        state = current_app.extensions.get("vigil", {})
+        service = state.get("model_registry_service")
+        if isinstance(service, ModelRegistryService):
+            return service
+    return _default_model_registry_service()
+
+
+def run_task_inference(task: str, video_path: str) -> dict:
+    return model_registry_service().infer_task(task, video_path)
 
 
 def run_inference(video_path: str, camera_id: str | None = None) -> dict:
-    """Route inference by camera role and return a normalized payload."""
-    from backend.config import CRASH_CAMERAS, PEOPLE_COUNT_CAMERAS, VIOLENCE_CAMERAS
+    """Route inference through the phase-4 model registry service."""
+    return model_registry_service().run_camera_inference(video_path, camera_id=camera_id)
 
-    if camera_id and camera_id in CRASH_CAMERAS:
-        return detect_crash(video_path)
-
-    result = detect_violence(video_path)
-
-    if camera_id and camera_id in VIOLENCE_CAMERAS and camera_id in PEOPLE_COUNT_CAMERAS:
-        try:
-            people = detect_people_count(video_path)
-            result["people_count"] = people.get("count", 0)
-            result["people_confidence"] = people.get("confidence", 0.0)
-        except Exception as exc:
-            result["people_count_error"] = str(exc)
-
-    return result

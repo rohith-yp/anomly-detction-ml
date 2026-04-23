@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import time
 from pathlib import Path
 
@@ -18,7 +19,14 @@ from backend.ai.crash_detector.transforms_setup import get_test_transform
 _crash_model = None
 _device = "cpu"
 
-MODEL_PATH = Path(__file__).parent / "mobilenetv2_lstm_finetuned.pt"
+_DEFAULT_MODEL_PATH = Path(__file__).parent / "mobilenetv2_lstm_finetuned.pt"
+
+
+def model_path() -> Path:
+    configured = (os.getenv("CRASH_MODEL_PATH") or "").strip()
+    if configured:
+        return Path(configured).resolve()
+    return _DEFAULT_MODEL_PATH.resolve()
 
 
 def load_crash_model(device: str = "cpu"):
@@ -30,16 +38,20 @@ def load_crash_model(device: str = "cpu"):
 
     _device = device
     _crash_model = MobileNetV2_LSTM()
-    state = torch.load(MODEL_PATH, map_location=device)
+    state = torch.load(model_path(), map_location=device)
     _crash_model.load_state_dict(state)
     _crash_model.to(device)
     _crash_model.eval()
     return _crash_model
 
 
-def detect_crash(video_path: str, num_frames: int = 16, img_size: int = 224) -> dict:
+def detect_crash(video_path: str, num_frames: int | None = None, img_size: int | None = None) -> dict:
     """Run crash detection on a video clip."""
+    from backend.config import CRASH_INPUT_SIZE, CRASH_SAMPLE_FRAMES
+
     started = time.time()
+    num_frames = int(num_frames or CRASH_SAMPLE_FRAMES)
+    img_size = int(img_size or CRASH_INPUT_SIZE)
 
     if _crash_model is None:
         load_crash_model(_device)
@@ -75,9 +87,11 @@ def detect_crash(video_path: str, num_frames: int = 16, img_size: int = 224) -> 
             "confidence": confidence,
             "normal_prob": normal_prob,
             "accident_prob": accident_prob,
-            "model": "mobilenet_lstm_crash",
+            "model": f"mobilenet_lstm_crash:{model_path().name}",
             "latency_ms": int((time.time() - started) * 1000),
             "timestamp": time.time(),
+            "frames_sampled": num_frames,
+            "input_size": img_size,
         }
 
     except Exception as exc:
@@ -87,8 +101,10 @@ def detect_crash(video_path: str, num_frames: int = 16, img_size: int = 224) -> 
             "confidence": 0.0,
             "normal_prob": 1.0,
             "accident_prob": 0.0,
-            "model": "mobilenet_lstm_crash",
+            "model": f"mobilenet_lstm_crash:{model_path().name}",
             "latency_ms": int((time.time() - started) * 1000),
             "timestamp": time.time(),
+            "frames_sampled": num_frames,
+            "input_size": img_size,
             "error": str(exc),
         }

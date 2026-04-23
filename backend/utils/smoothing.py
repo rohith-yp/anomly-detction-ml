@@ -4,7 +4,7 @@ from backend.config import SMOOTHING_WINDOW, VIOLENCE_THRESHOLD
 _history: dict[str, deque] = {}
 
 
-def smooth_decision(camera_id: str, confidence: float) -> tuple[bool, float]:
+def smooth_decision(camera_id: str, confidence: float, threshold: float | None = None) -> tuple[bool, float]:
     """Apply temporal smoothing over recent confidences for a camera.
 
     Returns (is_incident, smoothed_confidence).
@@ -15,6 +15,7 @@ def smooth_decision(camera_id: str, confidence: float) -> tuple[bool, float]:
     _history[camera_id].append(float(confidence))
 
     avg_conf = sum(_history[camera_id]) / len(_history[camera_id])
-    is_incident = avg_conf >= VIOLENCE_THRESHOLD
+    effective_threshold = float(VIOLENCE_THRESHOLD if threshold is None else threshold)
+    is_incident = avg_conf >= effective_threshold
 
     return is_incident, round(avg_conf, 2)

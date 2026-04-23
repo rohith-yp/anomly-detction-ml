@@ -8,7 +8,7 @@ from pathlib import Path
 from typing import Optional
 
 from backend.ai.inference import run_inference
-from backend.config import ACCIDENT_THRESHOLD, DEFAULT_CAMERAS, VIOLENCE_THRESHOLD
+from backend.config import ACCIDENT_THRESHOLD, DEFAULT_CAMERAS, FIRE_THRESHOLD, VIOLENCE_THRESHOLD
 from backend.services.camera_manager import (
     get_offline_mode_state,
     rotate_camera_video,
@@ -29,14 +29,20 @@ class CameraSimulator:
         self.lock = threading.Lock()
 
         self.inference_count = 0
-        self.violence_blocked_until: dict[str, float] = {}
-        self.crash_blocked_until: dict[str, float] = {}
+        self.blocked_until: dict[str, dict[str, float]] = {
+            "violence": {},
+            "crash": {},
+            "fire": {},
+        }
         self.last_video_rotation: dict[str, float] = {}
-        self.processed_incident_videos: set[str] = set()
+        self.processed_incident_keys: set[tuple[str, str]] = set()
 
         self.video_rotation_duration = self.rotation_interval
-        self.violence_cooldown = 40
-        self.crash_cooldown = 40
+        self.event_cooldowns = {
+            "violence": 40,
+            "crash": 40,
+            "fire": 40,
+        }
 
         self.camera_states = {cid: self._initial_state(cid) for cid in self.camera_ids}
 
@@ -126,55 +132,81 @@ class CameraSimulator:
 
             time.sleep(self.rotation_interval)
 
+    @staticmethod
+    def _incident_candidates(result: dict) -> list[dict]:
+        candidates = result.get("incident_candidates")
+        if isinstance(candidates, list) and candidates:
+            return [item for item in candidates if isinstance(item, dict)]
+        if not isinstance(result, dict):
+            return []
+        return [result]
+
+    @staticmethod
+    def _threshold_for_event(event: str) -> float:
+        if event == "violence":
+            return float(VIOLENCE_THRESHOLD)
+        if event == "crash":
+            return float(ACCIDENT_THRESHOLD)
+        if event == "fire":
+            return float(FIRE_THRESHOLD)
+        return 1.1
+
     def _maybe_create_incident(self, camera_id: str, rel_video_path: str, abs_video_path: str, result: dict):
         if get_offline_mode_state():
             return
 
-        event = (result.get("event") or "").lower()
-        confidence = float(result.get("confidence", 0.0))
         now = time.time()
+        for candidate in self._incident_candidates(result):
+            event = (candidate.get("event") or candidate.get("task") or "").lower()
+            if event in {"car_crash", "traffic"}:
+                event = "crash"
+            if event not in {"violence", "crash", "fire"}:
+                continue
 
-        if event == "violence" and confidence >= VIOLENCE_THRESHOLD:
-            blocked_until = self.violence_blocked_until.get(camera_id, 0.0)
-            if now < blocked_until or abs_video_path in self.processed_incident_videos:
-                return
+            confidence = float(candidate.get("confidence", 0.0) or 0.0)
+            threshold = candidate.get("threshold")
+            try:
+                threshold_value = float(threshold) if threshold is not None else self._threshold_for_event(event)
+            except (TypeError, ValueError):
+                threshold_value = self._threshold_for_event(event)
+            if not candidate.get("is_incident") and confidence < threshold_value:
+                continue
 
-            people = int(result.get("people_count", 0) or 0)
-            label = f"Violence incident involving {people} people" if people else "Violence incident detected"
-            extra = {"label": label, "timestamp": result.get("timestamp")}
-            if people:
-                extra["people_count"] = people
+            blocked_until = self.blocked_until.setdefault(event, {}).get(camera_id, 0.0)
+            incident_key = (abs_video_path, event)
+            if now < blocked_until or incident_key in self.processed_incident_keys:
+                continue
+
+            extra = {
+                "origin": "simulator",
+                "label": (
+                    "Possible fire detected"
+                    if event == "fire"
+                    else "Car crash detected"
+                    if event == "crash"
+                    else "Violence incident detected"
+                ),
+                "timestamp": candidate.get("timestamp") or result.get("timestamp"),
+                "model_id": candidate.get("model_id"),
+                "runtime": candidate.get("runtime"),
+            }
+            if event == "violence":
+                people = int(result.get("people_count", 0) or 0)
+                if people:
+                    extra["people_count"] = people
+                    extra["label"] = f"Violence incident involving {people} people"
 
             add_incident(
                 camera_id=camera_id,
-                event_type="violence",
+                event_type=event,
                 confidence=confidence,
                 video_path=rel_video_path,
-                model=result.get("model", "unknown"),
+                model=candidate.get("model_name") or candidate.get("model") or result.get("model", "unknown"),
                 extra=extra,
             )
 
-            self.processed_incident_videos.add(abs_video_path)
-            self.violence_blocked_until[camera_id] = now + self.violence_cooldown
-            return
-
-        is_crash_event = event in {"car_crash", "crash", "traffic"}
-        if is_crash_event and confidence >= ACCIDENT_THRESHOLD:
-            blocked_until = self.crash_blocked_until.get(camera_id, 0.0)
-            if now < blocked_until or abs_video_path in self.processed_incident_videos:
-                return
-
-            add_incident(
-                camera_id=camera_id,
-                event_type="crash",
-                confidence=confidence,
-                video_path=rel_video_path,
-                model=result.get("model", "unknown"),
-                extra={"label": "Car crash detected", "timestamp": result.get("timestamp")},
-            )
-
-            self.processed_incident_videos.add(abs_video_path)
-            self.crash_blocked_until[camera_id] = now + self.crash_cooldown
+            self.processed_incident_keys.add(incident_key)
+            self.blocked_until.setdefault(event, {})[camera_id] = now + self.event_cooldowns[event]
 
     def get_stats(self) -> dict:
         with self.lock:
@@ -183,26 +215,29 @@ class CameraSimulator:
                 "inferences_run": self.inference_count,
                 "rotation_interval": self.rotation_interval,
                 "violence_probability": self.violence_probability,
-                "violence_cooldown_s": self.violence_cooldown,
-                "crash_cooldown_s": self.crash_cooldown,
+                "violence_cooldown_s": self.event_cooldowns["violence"],
+                "crash_cooldown_s": self.event_cooldowns["crash"],
+                "fire_cooldown_s": self.event_cooldowns["fire"],
                 "cameras_monitored": len(self.camera_ids),
             }
 
     def clear_processed_video(self, video_path: str, camera_id: str | None = None):
         with self.lock:
-            self.processed_incident_videos.discard(video_path)
+            self.processed_incident_keys = {
+                item for item in self.processed_incident_keys if item[0] != video_path
+            }
             if camera_id:
-                future_block = time.time() + self.violence_cooldown
-                self.violence_blocked_until[camera_id] = future_block
-                self.crash_blocked_until[camera_id] = future_block
+                future_block = time.time() + self.event_cooldowns["violence"]
+                for event in self.blocked_until:
+                    self.blocked_until[event][camera_id] = future_block
 
     def clear_all_processed_videos(self):
         with self.lock:
-            self.processed_incident_videos.clear()
-            future_block = time.time() + self.violence_cooldown
+            self.processed_incident_keys.clear()
+            future_block = time.time() + self.event_cooldowns["violence"]
             for cid in self.camera_ids:
-                self.violence_blocked_until[cid] = future_block
-                self.crash_blocked_until[cid] = future_block
+                for event in self.blocked_until:
+                    self.blocked_until[event][cid] = future_block
                 self.last_video_rotation[cid] = 0.0
 
 
