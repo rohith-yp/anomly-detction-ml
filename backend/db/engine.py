@@ -11,14 +11,16 @@ from sqlalchemy.engine import Engine
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
+from backend.runtime_database import (
+    default_sqlite_database_url,
+    get_customer_database_error,
+    normalize_database_url,
+    resolve_runtime_mode,
+)
+
 
 def _normalize_url(url: str) -> str:
-    clean = (url or "").strip()
-    if clean.startswith("postgres://"):
-        return "postgresql+psycopg://" + clean[len("postgres://") :]
-    if clean.startswith("postgresql://") and "+psycopg" not in clean:
-        return clean.replace("postgresql://", "postgresql+psycopg://", 1)
-    return clean
+    return normalize_database_url(url)
 
 
 def _get_bool_env(name: str, default: bool) -> bool:
@@ -39,11 +41,17 @@ def _get_int_env(name: str, default: int) -> int:
 
 
 def _get_url() -> str:
-    url = _normalize_url(os.getenv("DATABASE_URL", ""))
+    raw_url = os.getenv("DATABASE_URL", "")
+    mode = resolve_runtime_mode()
+    policy_error = get_customer_database_error(mode, raw_url)
+    if policy_error:
+        raise RuntimeError(policy_error)
+
+    url = _normalize_url(raw_url)
     if url:
         return url
-    # Dev fallback for local smoke/testing when DATABASE_URL is absent.
-    return "sqlite:///./vigil.db"
+    # Demo/dev fallback for local smoke/testing when DATABASE_URL is absent.
+    return default_sqlite_database_url()
 
 
 def _is_sqlite(db_url: str) -> bool:

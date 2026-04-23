@@ -30,9 +30,8 @@ def upgrade():
         sa.Column("timestamp", sa.Float(), nullable=False),
         sa.Column("status", sa.String(length=32), nullable=False, default="active"),
         sa.Column("acknowledged", sa.Integer(), nullable=False, default=0),
-        sa.Column("ack_by", sa.String(length=120), nullable=True),
-        sa.Column("dispatched_to", sa.Text(), nullable=True),
-        sa.Column("assigned_security", sa.String(length=120), nullable=True),
+        sa.Column("ack_by_id", sa.String(length=120), nullable=True),
+        sa.Column("assigned_security_id", sa.String(length=120), nullable=True),
         sa.Column("description", sa.Text(), nullable=True),
         sa.Column("confidence", sa.Float(), nullable=False, default=0.0),
         sa.Column("video_url", sa.String(length=512), nullable=True),
@@ -40,6 +39,12 @@ def upgrade():
         sa.Column("extra", sa.JSON(), nullable=True),
         sa.Column("created_at", sa.DateTime(), nullable=False),
         sa.Column("updated_at", sa.DateTime(), nullable=False),
+        sa.CheckConstraint("confidence >= 0 AND confidence <= 100", name="ck_incidents_confidence_range"),
+        sa.CheckConstraint("acknowledged IN (0, 1)", name="ck_incidents_acknowledged_bool"),
+        sa.CheckConstraint(
+            "status IN ('active', 'acknowledged', 'dispatched', 'resolved')",
+            name="ck_incidents_status_enum",
+        ),
     )
 
 
