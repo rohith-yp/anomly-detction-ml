@@ -1,0 +1,92 @@
+from __future__ import annotations
+
+from flask import Blueprint, Response, current_app, jsonify
+from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
+
+from backend.api.common import get_bool, require_json_object
+from backend.api.security import require_auth, require_role
+from backend.api.state import camera_service, flag, health_service, metrics_registry, runtime_mode, simulator
+from backend.services.camera_manager import camera_states, get_offline_mode_state, set_offline_mode_state
+
+system_bp = Blueprint("system_api", __name__)
+
+
+@system_bp.route("/api/health", methods=["GET"])
+@system_bp.route("/api/system/health", methods=["GET"])
+def api_health():
+    payload, status = health_service().health_payload(
+        runtime_mode=runtime_mode(),
+        demo_auth_enabled=bool(flag("demo_auth_enabled")),
+        allow_self_register=bool(flag("allow_self_register")),
+    )
+    payload["boot_id"] = str(current_app.config.get("VIGIL_BOOT_ID") or "")
+    return jsonify(payload), status
+
+
+@system_bp.route("/metrics", methods=["GET"])
+def metrics():
+    return Response(generate_latest(metrics_registry()), mimetype=CONTENT_TYPE_LATEST)
+
+
+@system_bp.route("/api/system-stats", methods=["GET"])
+@require_auth
+def system_stats():
+    camera_service().ensure_runtime_states()
+    payload = health_service().system_stats(camera_states=camera_states.all())
+    return jsonify(payload)
+
+
+@system_bp.route("/api/simulator-stats", methods=["GET"])
+@require_auth
+def simulator_stats():
+    sim = simulator()
+    if sim is None:
+        return jsonify({"running": False, "message": "simulator not initialized"}), 200
+    return jsonify(sim.get_stats())
+
+
+@system_bp.route("/api/offline-mode", methods=["GET"])
+@require_auth
+def get_offline_mode():
+    offline = get_offline_mode_state()
+    return jsonify({"offline_mode": offline, "status": "offline" if offline else "online"})
+
+
+@system_bp.route("/api/offline-mode", methods=["POST"])
+@require_role("admin")
+def toggle_offline_mode():
+    data = require_json_object(required=False)
+    explicit = get_bool(data, "offline_mode", default=None)
+    current = get_offline_mode_state()
+    new_state = explicit if explicit is not None else (not current)
+
+    if bool(flag("online_mode_locked")) and bool(new_state):
+        set_offline_mode_state(False)
+        return (
+            jsonify(
+                {
+                    "success": False,
+                    "offline_mode": False,
+                    "status": "online",
+                    "message": "ONLINE mode is locked by server configuration",
+                }
+            ),
+            409,
+        )
+
+    set_offline_mode_state(bool(new_state))
+    status_msg = "OFFLINE: AI incident detection PAUSED" if new_state else "ONLINE: AI incident detection ACTIVE"
+    return jsonify(
+        {
+            "success": True,
+            "offline_mode": bool(new_state),
+            "status": "offline" if new_state else "online",
+            "message": status_msg,
+        }
+    )
+
+
+@system_bp.route("/api/feedback", methods=["GET"])
+@require_role("admin")
+def get_feedback_logs():
+    return jsonify(health_service().list_feedback())

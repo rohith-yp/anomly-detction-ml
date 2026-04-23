@@ -1,0 +1,41 @@
+[
+  {
+    "sampledAt": "2026-04-12T12:26:50.217412Z",
+    "metrics": {
+      "cpu": 16.0,
+      "memory": 71.2,
+      "disk": 85.0,
+      "latency": 131.4,
+      "dbLatency": 0.5,
+      "networkMbps": 0.0,
+      "uptime": "0h 0m"
+    },
+    "models": [
+      {
+        "name": "Violence Detection",
+        "version": "v8.1.0",
+        "status": "offline",
+        "accuracy": 83.3,
+        "totalPredictions": 1,
+        "falsePositives": 2,
+        "trainingDataSize": 12,
+        "lastUpdated": "2026-04-12 12:26 UTC"
+      },
+      {
+        "name": "Crash Detection",
+        "version": "v3.1.2",
+        "status": "offline",
+        "accuracy": 100.0,
+        "totalPredictions": 0,
+        "falsePositives": 0,
+        "trainingDataSize": 3,
+        "lastUpdated": "2026-04-12 12:26 UTC"
+      }
+    ],
+    "counts": {
+      "activeStreams": 0,
+      "incidentsTotal": 1
+    },
+    "signature": "{\"counts\": {\"activeStreams\": 0, \"incidentsTotal\": 1}, \"metrics\": {\"cpu\": 16.0, \"dbLatency\": 0.5, \"disk\": 85.0, \"latency\": 131.4, \"memory\": 71.2, \"networkMbps\": 0.0, \"uptime\": \"0h 0m\"}, \"models\": [{\"accuracy\": 83.3, \"falsePositives\": 2, \"lastUpdated\": \"2026-04-12 12:26 UTC\", \"name\": \"Violence Detection\", \"status\": \"offline\", \"totalPredictions\": 1, \"trainingDataSize\": 12, \"version\": \"v8.1.0\"}, {\"accuracy\": 100.0, \"falsePositives\": 0, \"lastUpdated\": \"2026-04-12 12:26 UTC\", \"name\": \"Crash Detection\", \"status\": \"offline\", \"totalPredictions\": 0, \"trainingDataSize\": 3, \"version\": \"v3.1.2\"}]}"
+  }
+]

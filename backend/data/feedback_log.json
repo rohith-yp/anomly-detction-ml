@@ -1,0 +1,13 @@
+[
+  {
+    "id": "fb-3379ad7b227b",
+    "incident_id": "INC-AF558A685B9D40",
+    "feedback_type": "confirm",
+    "incident_type": "violence",
+    "camera_id": "CAM-TEST-01",
+    "confidence": 91.0,
+    "status": "dispatched",
+    "location": "Camera CAM-TEST-01",
+    "created_at": "2026-04-12T12:23:47.388213Z"
+  }
+]

@@ -5,6 +5,7 @@ from __future__ import annotations
 import os
 import random
 import time
+from pathlib import Path
 from typing import Dict
 
 # Force CPU defaults unless explicitly overridden.
@@ -13,14 +14,28 @@ os.environ.setdefault("OMP_NUM_THREADS", "1")
 
 ML_AVAILABLE = False
 _run_ml_inference = None
+_load_ml_model = None
 
 try:
+    from .inference import _load_model as _load_ml_model
     from .inference import run_inference as _run_ml_inference
 
     ML_AVAILABLE = True
 except Exception as exc:  # pragma: no cover - fallback path
     print(f"[WARN] Violence model unavailable: {exc}")
     ML_AVAILABLE = False
+
+
+def model_paths() -> tuple[Path, Path]:
+    model_path = Path(os.getenv("VIOLENCE_MODEL_TS", "backend/models/violence_detector_v6_ts.pt"))
+    config_path = Path(os.getenv("VIOLENCE_EXPORT_CONFIG", "backend/models/violence_detector_v6_config.json"))
+    return model_path.resolve(), config_path.resolve()
+
+
+def load_violence_model(model_name: str = "mobilenet"):
+    if ML_AVAILABLE and _load_ml_model is not None:
+        return _load_ml_model(model_name)
+    return None
 
 
 def detect_violence(video_path: str, model_name: str = "mobilenet") -> Dict[str, object]:

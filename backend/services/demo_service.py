@@ -1,5 +1,5 @@
 import uuid
-from datetime import datetime
+from datetime import datetime, timezone
 from backend.db.engine import get_sessionmaker
 from backend.db.models import DemoRequest
 
@@ -36,6 +36,20 @@ def save_demo_request(data):
             session.rollback()
             return None
 
+def _parse_scheduled_for(value):
+    if not value:
+        return None
+    if isinstance(value, datetime):
+        return value.replace(tzinfo=None) if value.tzinfo else value
+    raw = str(value).strip()
+    if not raw:
+        return None
+    parsed = datetime.fromisoformat(raw.replace('Z', '+00:00'))
+    if parsed.tzinfo:
+        parsed = parsed.astimezone(timezone.utc).replace(tzinfo=None)
+    return parsed
+
+
 def update_demo_request_status(request_id, status, scheduled_for=None):
     """Update the status of a request."""
     Session = get_sessionmaker()
@@ -44,10 +58,8 @@ def update_demo_request_status(request_id, status, scheduled_for=None):
             req = session.query(DemoRequest).filter(DemoRequest.id == request_id).first()
             if req:
                 req.status = status
-                if scheduled_for:
-                    # Remove the Z from ISO string to parse in python <= 3.10 if needed
-                    parsed_date = datetime.fromisoformat(scheduled_for.replace('Z', '+00:00'))
-                    req.scheduled_for = parsed_date
+                req.scheduled_for = _parse_scheduled_for(scheduled_for)
+                req.updated_at = datetime.utcnow()
                 session.commit()
                 return True
             return False
