@@ -1,8 +1,8 @@
-# 🔥 YOLOv8 Real-Time CCTV Fire Detection
+#  YOLOv8 Real-Time CCTV Fire Detection
 
 This repository contains a custom-trained YOLOv8 object detection model specifically optimized for detecting fires in real-time CCTV streams. It is designed to be highly robust against false positives and capable of running at high FPS on edge devices or central servers.
 
-## 📊 Model Performance Metrics
+##  Model Performance Metrics
 The model was trained on the [Kaggle Fire Detection Dataset (ironwolf437)](https://www.kaggle.com/datasets/ironwolf437/fire-detection-dataset) consisting of **17,344 images** and evaluated on a strict, unseen holdout test set.
 
 * **mAP@50 (Accuracy):** 86.1%
@@ -38,7 +38,7 @@ python inference.py --source 0
 python inference.py --source "rtsp://admin:password@192.168.1.100/stream"
 ```
 
-### 🎛️ Tuning the Confidence Threshold
+###  Tuning the Confidence Threshold
 The model's sensitivity is fully adjustable. By default, it is set to a balanced `0.40`. 
 If you are deploying this to a highly sensitive environment (where missing a fire is catastrophic), you can lower the threshold to increase Recall. If you are getting false alarms from streetlights, you can raise it to increase Precision.
 
