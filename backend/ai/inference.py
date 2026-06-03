@@ -36,11 +36,18 @@ def model_registry_service() -> ModelRegistryService:
     return _default_model_registry_service()
 
 
-def run_task_inference(task: str, video_path: str) -> dict:
-    return model_registry_service().infer_task(task, video_path)
-
-
-def run_inference(video_path: str, camera_id: str | None = None) -> dict:
+def run_inference(
+    video_path: str,
+    camera_id: str | None = None,
+    *,
+    skip_auxiliary: bool = False,
+    only_task: str | None = None,
+) -> dict:
     """Route inference through the phase-4 model registry service."""
-    return model_registry_service().run_camera_inference(video_path, camera_id=camera_id)
+    return model_registry_service().run_camera_inference(
+        video_path,
+        camera_id=camera_id,
+        skip_auxiliary=skip_auxiliary,
+        only_task=only_task,
+    )
 

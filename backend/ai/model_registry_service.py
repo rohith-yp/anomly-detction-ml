@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import logging
 import threading
 import time
 from dataclasses import dataclass
@@ -12,12 +13,16 @@ from sqlalchemy.exc import OperationalError
 from backend.config import (
     BENCHMARKS_DIR,
     CRASH_CAMERAS,
+    CRASH_INPUT_SIZE,
+    CRASH_SAMPLE_FRAMES,
     PEOPLE_COUNT_CAMERAS,
     PEOPLE_COUNT_SAMPLE_EVERY,
     VIOLENCE_CAMERAS,
 )
-from backend.db import ModelRegistry, get_session
+from backend.db import Camera, ModelRegistry, get_session
 from backend.db.catalog import default_model_rows
+
+_logger = logging.getLogger(__name__)
 
 HEALTH_STATES = {"loaded", "warming", "active", "degraded", "failed"}
 HEALTH_STATE_ALIASES = {
@@ -49,7 +54,7 @@ def _event_name(task: str, raw_event: str | None) -> str:
 
 
 def _is_incident(task: str, event: str, confidence: float, threshold: float | None) -> bool:
-    if task == "people_count":
+    if task in {"people_count", "vehicle_count"}:
         return False
     if task == "crash":
         return event == "crash" and confidence >= float(threshold or 0.0)
@@ -89,6 +94,14 @@ class DetectorAdapter:
         raise NotImplementedError
 
 
+def _warm_dummy_forward(label: str, fn) -> None:
+    """Run a dummy forward pass so JIT/torch kernels compile before user traffic."""
+    try:
+        fn()
+    except Exception as exc:  # pragma: no cover - defensive warmup
+        _logger.warning("dummy warmup forward for %s failed: %s", label, exc)
+
+
 class ViolenceDetectorAdapter(DetectorAdapter):
     task = "violence"
 
@@ -101,8 +114,28 @@ class ViolenceDetectorAdapter(DetectorAdapter):
     def warm(self, descriptor: ModelDescriptor) -> None:
         del descriptor
         from backend.ai.violence_detector import load_violence_model
+        from backend.ai.violence_detector.inference import (
+            DEFAULT_CLIP_LEN,
+            DEFAULT_FRAME_SIZE,
+            DEVICE,
+        )
 
-        load_violence_model("mobilenet")
+        model = load_violence_model("mobilenet")
+        if model is None:
+            return
+
+        def _forward() -> None:
+            import torch
+
+            dummy = torch.zeros(
+                (1, DEFAULT_CLIP_LEN, 3, DEFAULT_FRAME_SIZE, DEFAULT_FRAME_SIZE),
+                dtype=torch.float32,
+                device=DEVICE,
+            )
+            with torch.no_grad():
+                model(dummy)
+
+        _warm_dummy_forward("violence", _forward)
 
     def detect(self, video_path: str, descriptor: ModelDescriptor) -> dict[str, Any]:
         del descriptor
@@ -118,13 +151,42 @@ class CrashDetectorAdapter(DetectorAdapter):
         del descriptor
         from backend.ai.crash_detector import load_crash_model
 
-        load_crash_model("cpu")
+        model = load_crash_model("cpu")
+        if model is None:
+            return
+
+        def _forward() -> None:
+            import torch
+
+            dummy = torch.zeros(
+                (1, CRASH_SAMPLE_FRAMES, 3, CRASH_INPUT_SIZE, CRASH_INPUT_SIZE),
+                dtype=torch.float32,
+            )
+            with torch.no_grad():
+                model(dummy)
+
+        _warm_dummy_forward("crash", _forward)
 
     def detect(self, video_path: str, descriptor: ModelDescriptor) -> dict[str, Any]:
         del descriptor
         from backend.ai.crash_detector import detect_crash
 
         return detect_crash(video_path)
+
+
+def _warm_yolo(label: str, model: Any) -> None:
+    if model is None:
+        return
+
+    def _forward() -> None:
+        import numpy as np
+
+        dummy_frame = np.zeros((640, 640, 3), dtype=np.uint8)
+        # ultralytics YOLO accepts numpy frames directly; verbose=False keeps
+        # the boot log clean.
+        model.predict(dummy_frame, verbose=False, imgsz=640)
+
+    _warm_dummy_forward(label, _forward)
 
 
 class PeopleCountDetectorAdapter(DetectorAdapter):
@@ -134,7 +196,7 @@ class PeopleCountDetectorAdapter(DetectorAdapter):
         del descriptor
         from backend.ai.people_counter import load_yolo_model
 
-        load_yolo_model()
+        _warm_yolo("people_count", load_yolo_model())
 
     def detect(self, video_path: str, descriptor: ModelDescriptor) -> dict[str, Any]:
         del descriptor
@@ -143,29 +205,41 @@ class PeopleCountDetectorAdapter(DetectorAdapter):
         return detect_people_count(video_path)
 
 
+class VehicleCountDetectorAdapter(DetectorAdapter):
+    task = "vehicle_count"
+
+    def warm(self, descriptor: ModelDescriptor) -> None:
+        del descriptor
+        from backend.ai.people_counter import load_yolo_model
+
+        _warm_yolo("vehicle_count", load_yolo_model())
+
+    def detect(self, video_path: str, descriptor: ModelDescriptor) -> dict[str, Any]:
+        del descriptor
+        from backend.ai.people_counter import detect_vehicle_count
+
+        return detect_vehicle_count(video_path)
+
+
 class FireDetectorAdapter(DetectorAdapter):
     task = "fire"
-    supports_artifact_contract = False
 
     def validation_errors(self, descriptor: ModelDescriptor) -> list[str]:
         if not descriptor.artifact_path.exists():
-            return [f"Missing fire model artifact contract: {descriptor.artifact_path}"]
-        return [
-            (
-                "Fire model artifact exists but the runtime contract is not implemented yet. "
-                "Keep ENABLE_FIRE_MODEL disabled until a supported artifact contract is supplied."
-            )
-        ]
+            return [f"Missing fire model artifact: {descriptor.artifact_path}"]
+        return []
+
+    def warm(self, descriptor: ModelDescriptor) -> None:
+        del descriptor
+        from backend.ai.fire_detector import load_fire_model
+
+        _warm_yolo("fire", load_fire_model())
 
     def detect(self, video_path: str, descriptor: ModelDescriptor) -> dict[str, Any]:
-        del video_path, descriptor
-        return {
-            "event": "error",
-            "confidence": 0.0,
-            "latency_ms": 0,
-            "timestamp": time.time(),
-            "error": "Fire detector is reserved until a supported artifact contract is provided.",
-        }
+        del descriptor
+        from backend.ai.fire_detector import detect_fire
+
+        return detect_fire(video_path)
 
 
 class ModelRegistryService:
@@ -187,6 +261,7 @@ class ModelRegistryService:
             "violence": ViolenceDetectorAdapter(),
             "crash": CrashDetectorAdapter(),
             "people_count": PeopleCountDetectorAdapter(),
+            "vehicle_count": VehicleCountDetectorAdapter(),
             "fire": FireDetectorAdapter(),
         }
 
@@ -351,19 +426,44 @@ class ModelRegistryService:
         self._update_health(task, "active" if payload["success"] else "degraded", payload["health_details"])
         return payload
 
-    def run_camera_inference(self, video_path: str, camera_id: str | None = None) -> dict[str, Any]:
-        primary_task = self._select_primary_task(video_path=video_path, camera_id=camera_id)
+    def run_camera_inference(
+        self,
+        video_path: str,
+        camera_id: str | None = None,
+        *,
+        skip_auxiliary: bool = False,
+        only_task: str | None = None,
+    ) -> dict[str, Any]:
+        # only_task pins the orchestrator to a single detector and skips every
+        # secondary/parallel model. The live webcam demo passes only_task=
+        # "violence" so each clip runs ONE fast model — no crash/fire detectors
+        # stealing the verdict or adding seconds of latency per clip.
+        if only_task:
+            primary_task = only_task
+        else:
+            primary_task = self._select_primary_task(video_path=video_path, camera_id=camera_id)
         primary = self.infer_task(primary_task, video_path, source="primary")
         candidates = [primary]
 
-        if camera_id and camera_id not in VIOLENCE_CAMERAS and camera_id not in CRASH_CAMERAS:
+        profile = self._camera_detection_profile(camera_id) if camera_id else None
+        run_both = (
+            only_task is None
+            and profile in {None, "all"}
+            and (camera_id is None or (camera_id not in VIOLENCE_CAMERAS and camera_id not in CRASH_CAMERAS))
+        )
+        if run_both:
             secondary_task = "crash" if primary_task == "violence" else "violence"
             secondary = self.infer_task(secondary_task, video_path, source="secondary")
             candidates.append(secondary)
-            if secondary["success"] and secondary["is_incident"] and secondary["confidence"] >= primary["confidence"]:
-                primary = secondary
+            if secondary["success"] and secondary["is_incident"]:
+                if (not primary["is_incident"]) or secondary["confidence"] >= primary["confidence"]:
+                    primary = secondary
 
-        if self.is_task_enabled("fire"):
+        # Fire only runs when no single task is pinned AND the camera profile
+        # allows it. A "violence" profile (or only_task="violence") never pays
+        # the fire detector's ~2-3s/clip cost.
+        fire_allowed = only_task is None and profile in {None, "all", "fire"}
+        if fire_allowed and self.is_task_enabled("fire"):
             fire = self.infer_task("fire", video_path, source="parallel")
             candidates.append(fire)
             if fire["success"] and fire["is_incident"]:
@@ -386,6 +486,7 @@ class ModelRegistryService:
             "timestamp": primary["timestamp"],
             "threshold": primary["threshold"],
             "success": primary["success"],
+            "is_incident": bool(primary["is_incident"] or incident_candidates),
             "task": primary["task"],
             "health_state": primary["health_state"],
             "artifact_path": primary["artifact_path"],
@@ -398,7 +499,27 @@ class ModelRegistryService:
             "incident_candidates": incident_candidates,
         }
 
-        if camera_id and camera_id in PEOPLE_COUNT_CAMERAS and self._should_sample_people_count(camera_id):
+        has_violence_incident = any(
+            candidate.get("task") == "violence" and candidate.get("is_incident")
+            for candidate in incident_candidates
+        )
+        has_crash_incident = any(
+            candidate.get("task") == "crash" and candidate.get("is_incident")
+            for candidate in incident_candidates
+        )
+        # The live webcam demo asks us to skip auxiliary models so the
+        # primary verdict returns immediately — people / vehicle counts
+        # then come back via a follow-up SocketIO event after this call.
+        should_sample_people_count = (
+            not skip_auxiliary
+            and self.is_task_enabled("people_count")
+            and (
+                has_violence_incident
+                or bool(camera_id and camera_id in PEOPLE_COUNT_CAMERAS and self._should_sample_people_count(camera_id))
+            )
+        )
+
+        if should_sample_people_count:
             auxiliary = self.infer_task("people_count", video_path, source="auxiliary")
             result["auxiliary"].append(auxiliary)
             result["people_count_sampled"] = True
@@ -406,11 +527,32 @@ class ModelRegistryService:
                 result["people_count"] = int(auxiliary["metadata"].get("people_count", 0))
                 result["people_confidence"] = auxiliary["confidence"]
                 result["people_peak_count"] = int(auxiliary["metadata"].get("peak_people_count", 0))
+                result["people_unique_count"] = int(auxiliary["metadata"].get("unique_count", 0))
                 result["metadata"]["people_count"] = auxiliary["metadata"]
             else:
                 result["people_count_error"] = auxiliary["error"]
         else:
             result["people_count_sampled"] = False
+
+        should_sample_vehicle_count = (
+            not skip_auxiliary
+            and self.is_task_enabled("vehicle_count")
+            and has_crash_incident
+        )
+        if should_sample_vehicle_count:
+            auxiliary = self.infer_task("vehicle_count", video_path, source="auxiliary")
+            result["auxiliary"].append(auxiliary)
+            result["vehicle_count_sampled"] = True
+            if auxiliary["success"]:
+                result["vehicle_count"] = int(auxiliary["metadata"].get("vehicle_count", 0))
+                result["vehicle_confidence"] = auxiliary["confidence"]
+                result["vehicle_peak_count"] = int(auxiliary["metadata"].get("peak_vehicle_count", 0))
+                result["vehicle_unique_count"] = int(auxiliary["metadata"].get("unique_count", 0))
+                result["metadata"]["vehicle_count"] = auxiliary["metadata"]
+            else:
+                result["vehicle_count_error"] = auxiliary["error"]
+        else:
+            result["vehicle_count_sampled"] = False
 
         return result
 
@@ -427,17 +569,40 @@ class ModelRegistryService:
             return str(matches[0])
 
     def _select_primary_task(self, *, video_path: str, camera_id: str | None) -> str:
+        profile = self._camera_detection_profile(camera_id) if camera_id else None
+        if profile == "violence":
+            return "violence"
+        if profile == "crash":
+            return "crash"
+        if profile == "fire":
+            return "fire"
+
+        # Profile is "all" or unknown — fall back to legacy hints, then path heuristics.
         if camera_id in CRASH_CAMERAS:
             return "crash"
         if camera_id in VIOLENCE_CAMERAS:
             return "violence"
 
         normalized_path = (video_path or "").strip().lower().replace("\\", "/")
-        if "crash" in normalized_path:
+        if "crash" in normalized_path or "accident" in normalized_path:
             return "crash"
-        if "violence" in normalized_path:
+        if "violence" in normalized_path or "fight" in normalized_path:
             return "violence"
+        if "fire" in normalized_path:
+            return "fire"
         return "violence"
+
+    def _camera_detection_profile(self, camera_id: str) -> str | None:
+        Session = get_session()
+        try:
+            with Session() as session:
+                row = session.get(Camera, camera_id)
+                if row is None:
+                    return None
+                value = (row.detection_profile or "").strip().lower()
+                return value or "all"
+        except OperationalError:
+            return None
 
     def _should_sample_people_count(self, camera_id: str) -> bool:
         with self._lock:
@@ -501,15 +666,38 @@ class ModelRegistryService:
             metadata = {
                 "people_count": int(raw.get("count") or 0),
                 "peak_people_count": int(raw.get("peak_count") or 0),
+                "unique_count": int(raw.get("unique_count") or 0),
                 "sampled_frames": int(raw.get("sampled_frames") or 0),
                 "processed_frames": int(raw.get("processed_frames") or 0),
                 "frame_stride": int(raw.get("frame_stride") or 1),
+                "breakdown": raw.get("breakdown") or {},
             }
             detections = [
                 {
                     "label": "person",
                     "count": metadata["people_count"],
                     "peak_count": metadata["peak_people_count"],
+                    "unique_count": metadata["unique_count"],
+                    "confidence": confidence,
+                }
+            ]
+        elif task == "vehicle_count":
+            event = "vehicle_count"
+            metadata = {
+                "vehicle_count": int(raw.get("count") or 0),
+                "peak_vehicle_count": int(raw.get("peak_count") or 0),
+                "unique_count": int(raw.get("unique_count") or 0),
+                "sampled_frames": int(raw.get("sampled_frames") or 0),
+                "processed_frames": int(raw.get("processed_frames") or 0),
+                "frame_stride": int(raw.get("frame_stride") or 1),
+                "breakdown": raw.get("breakdown") or {},
+            }
+            detections = [
+                {
+                    "label": "vehicle",
+                    "count": metadata["vehicle_count"],
+                    "peak_count": metadata["peak_vehicle_count"],
+                    "unique_count": metadata["unique_count"],
                     "confidence": confidence,
                 }
             ]

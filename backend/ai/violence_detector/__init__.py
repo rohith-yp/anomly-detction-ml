@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 import random
 import time
@@ -10,7 +11,48 @@ from typing import Dict
 
 # Force CPU defaults unless explicitly overridden.
 os.environ.setdefault("CUDA_VISIBLE_DEVICES", "")
-os.environ.setdefault("OMP_NUM_THREADS", "1")
+
+
+def _resolve_torch_threads() -> int:
+    """Pick a sane default thread count for CPU inference.
+
+    The previous default pinned OMP to 1, which kept Windows dev boxes
+    stable but cut throughput on the live demo by 2-4x. We now honour
+    VIGIL_TORCH_THREADS (or OMP_NUM_THREADS if it was set externally) and
+    fall back to min(4, cpu_count - 1) so a modest box can use cores
+    without saturating.
+    """
+    for env_name in ("VIGIL_TORCH_THREADS", "OMP_NUM_THREADS"):
+        raw = os.getenv(env_name)
+        if raw is None:
+            continue
+        try:
+            parsed = int(raw.strip())
+        except (TypeError, ValueError):
+            continue
+        if parsed >= 1:
+            return parsed
+    cpu_count = os.cpu_count() or 1
+    return max(1, min(4, cpu_count - 1 if cpu_count > 1 else 1))
+
+
+_TORCH_THREADS = _resolve_torch_threads()
+# Mirror into OMP_NUM_THREADS so OpenCV / numpy / MKL pick up the same value.
+os.environ["OMP_NUM_THREADS"] = str(_TORCH_THREADS)
+
+try:
+    import torch as _torch  # noqa: WPS433 - third-party import after env setup
+except Exception:  # pragma: no cover - torch optional during smoke tests
+    _torch = None
+else:
+    try:
+        _torch.set_num_threads(_TORCH_THREADS)
+        # interop threads stays low — we run a single inference at a time.
+        _torch.set_num_interop_threads(1)
+    except Exception as _torch_setup_exc:  # pragma: no cover - defensive
+        logging.getLogger(__name__).warning(
+            "Failed to configure torch thread counts: %s", _torch_setup_exc
+        )
 
 ML_AVAILABLE = False
 _run_ml_inference = None
@@ -27,8 +69,8 @@ except Exception as exc:  # pragma: no cover - fallback path
 
 
 def model_paths() -> tuple[Path, Path]:
-    model_path = Path(os.getenv("VIOLENCE_MODEL_TS", "backend/models/violence_detector_v6_ts.pt"))
-    config_path = Path(os.getenv("VIOLENCE_EXPORT_CONFIG", "backend/models/violence_detector_v6_config.json"))
+    model_path = Path(os.getenv("VIOLENCE_MODEL_TS", "backend/models/Violence.pt"))
+    config_path = Path(os.getenv("VIOLENCE_EXPORT_CONFIG", "backend/models/Violence_config.json"))
     return model_path.resolve(), config_path.resolve()
 
 
@@ -59,7 +101,7 @@ def detect_violence(video_path: str, model_name: str = "mobilenet") -> Dict[str,
         "event": event,
         "confidence": confidence,
         "score": confidence if event == "violence" else (1.0 - confidence),
-        "threshold": 0.315,
+        "threshold": 0.50,
         "model": f"{model_name}_demo",
         "latency_ms": random.randint(60, 140),
         "timestamp": time.time(),
