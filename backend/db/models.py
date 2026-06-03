@@ -61,6 +61,9 @@ class IncidentStatus(str):
     REJECTED = "rejected"
 
 
+CAMERA_DETECTION_PROFILES = ("violence", "crash", "fire", "all")
+
+
 class Camera(Base):
     __tablename__ = "cameras"
 
@@ -71,11 +74,15 @@ class Camera(Base):
     active_source_id = Column(String(64), nullable=True)
     health_status = Column(String(32), nullable=False, default="unknown")
     health_summary = Column(JSON, nullable=True)
+    detection_profile = Column(String(32), nullable=False, default="all")
+    site_id = Column(String(64), nullable=True)
+    owner_user_id = Column(String, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
 
     sources = relationship("StreamSource", back_populates="camera", cascade="all, delete-orphan", lazy="selectin")
     incidents = relationship("Incident", back_populates="camera", lazy="selectin")
+    owner = relationship("User", foreign_keys=[owner_user_id], lazy="joined")
 
     def to_dict(self):
         return {
@@ -86,6 +93,9 @@ class Camera(Base):
             "active_source_id": self.active_source_id,
             "health_status": self.health_status,
             "health_summary": self.health_summary or {},
+            "detection_profile": self.detection_profile or "all",
+            "site_id": self.site_id,
+            "owner_user_id": self.owner_user_id,
         }
 
 
@@ -247,11 +257,20 @@ class Incident(Base):
         lazy="selectin",
     )
 
-    def to_dict(self):
-        actions = [
-            action.to_dict()
-            for action in sorted((self.actions or []), key=lambda item: item.created_at or datetime.min)
-        ]
+    def to_dict(self, *, include_collections: bool = True):
+        # The list endpoint (`GET /api/incidents`) calls to_dict with
+        # include_collections=False. Skipping the per-action / per-artifact
+        # serialisation cuts the response size dramatically when the
+        # dashboard refreshes every 60s. We still walk the artifacts list to
+        # derive the headline URLs (thumbnail, clip) used by incident cards.
+        actions = (
+            [
+                action.to_dict()
+                for action in sorted((self.actions or []), key=lambda item: item.created_at or datetime.min)
+            ]
+            if include_collections
+            else []
+        )
         dispatched_users = [
             {
                 "user_id": dispatch.user_id,
@@ -260,12 +279,31 @@ class Incident(Base):
             }
             for dispatch in (self.dispatches or [])
         ]
-        artifacts = [
-            artifact.to_dict()
-            for artifact in (self.artifacts or [])
-        ]
-        clip_artifact = next((artifact for artifact in artifacts if artifact.get("artifact_kind") in {"clip", "video"}), None)
-        thumbnail_artifact = next((artifact for artifact in artifacts if artifact.get("artifact_kind") == "thumbnail"), None)
+        artifact_rows = list(self.artifacts or [])
+        artifacts_payload = (
+            [artifact.to_dict() for artifact in artifact_rows]
+            if include_collections
+            else []
+        )
+
+        def _public_url_for_kind(*kinds: str) -> str | None:
+            for artifact in artifact_rows:
+                if artifact.artifact_kind in kinds:
+                    return _media_public_url(artifact.storage_path)
+            return None
+
+        clip_url = _public_url_for_kind("clip", "video")
+        pre_clip_url = _public_url_for_kind("pre_clip")
+        post_clip_url = _public_url_for_kind("post_clip")
+        thumbnail_url = _public_url_for_kind("thumbnail")
+        extra = self.extra or {}
+
+        def _extra_int(key: str) -> int | None:
+            try:
+                value = int(extra.get(key) or 0)
+            except (TypeError, ValueError):
+                return None
+            return value if value > 0 else None
 
         return {
             "id": self.id,
@@ -302,11 +340,21 @@ class Incident(Base):
             "model": self.model,
             "model_registry_id": self.model_registry_id,
             "model_task": self.model_registry.task if self.model_registry else None,
-            "extra": self.extra or {},
-            "resolution_type": (self.extra or {}).get("resolution_type"),
-            "artifacts": artifacts,
-            "evidence_clip_url": clip_artifact.get("public_url") if clip_artifact else None,
-            "thumbnail_url": thumbnail_artifact.get("public_url") if thumbnail_artifact else None,
+            "extra": extra,
+            "people_count": _extra_int("people_count"),
+            "people_peak_count": _extra_int("people_peak_count"),
+            "people_unique_count": _extra_int("people_unique_count"),
+            "people_confidence": extra.get("people_confidence"),
+            "vehicle_count": _extra_int("vehicle_count"),
+            "vehicle_peak_count": _extra_int("vehicle_peak_count"),
+            "vehicle_unique_count": _extra_int("vehicle_unique_count"),
+            "vehicle_confidence": extra.get("vehicle_confidence"),
+            "resolution_type": extra.get("resolution_type"),
+            "artifacts": artifacts_payload,
+            "evidence_clip_url": clip_url,
+            "pre_clip_url": pre_clip_url,
+            "post_clip_url": post_clip_url,
+            "thumbnail_url": thumbnail_url,
         }
 
 
@@ -322,8 +370,11 @@ class User(Base):
     status = Column(String(20), nullable=False, default="active")
     incidents = Column(Integer, default=0)
     last_login = Column(String(50), nullable=True)
+    manager_user_id = Column(String, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
     updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow, nullable=False)
+
+    manager = relationship("User", remote_side=[id], foreign_keys=[manager_user_id], lazy="joined")
 
     def to_dict(self):
         return {
@@ -335,6 +386,37 @@ class User(Base):
             "status": self.status,
             "incidents": self.incidents,
             "lastLogin": self.last_login or "Never",
+            "manager_user_id": self.manager_user_id,
+            "manager_name": self.manager.name if getattr(self, "manager", None) else None,
+            "created_at": self.created_at.isoformat(),
+        }
+
+
+class OfficerCameraAccess(Base):
+    __tablename__ = "officer_camera_access"
+    __table_args__ = (
+        Index("ix_officer_camera_access_user", "user_id"),
+        Index("ix_officer_camera_access_camera", "camera_id"),
+    )
+
+    id = Column(String(64), primary_key=True)
+    user_id = Column(String, ForeignKey("users.id"), nullable=False)
+    camera_id = Column(String(64), ForeignKey("cameras.id"), nullable=False)
+    scope = Column(String(32), nullable=False, default="view")
+    granted_by_id = Column(String, ForeignKey("users.id"), nullable=True)
+    created_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+
+    user = relationship("User", foreign_keys=[user_id], lazy="joined")
+    granted_by = relationship("User", foreign_keys=[granted_by_id], lazy="joined")
+    camera = relationship("Camera", foreign_keys=[camera_id], lazy="joined")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "user_id": self.user_id,
+            "camera_id": self.camera_id,
+            "scope": self.scope,
+            "granted_by_id": self.granted_by_id,
             "created_at": self.created_at.isoformat(),
         }
 

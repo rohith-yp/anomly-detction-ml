@@ -6,6 +6,7 @@ from .engine import get_engine, get_sessionmaker, get_session
 from .models import (
     Base,
     Camera,
+    CAMERA_DETECTION_PROFILES,
     DemoRequest,
     HealthSnapshot,
     Incident,
@@ -13,6 +14,7 @@ from .models import (
     IncidentArtifact,
     IncidentDispatch,
     ModelRegistry,
+    OfficerCameraAccess,
     StreamSource,
     User,
 )
@@ -23,6 +25,7 @@ __all__ = [
     "get_session",
     "Base",
     "Camera",
+    "CAMERA_DETECTION_PROFILES",
     "DemoRequest",
     "HealthSnapshot",
     "Incident",
@@ -30,6 +33,7 @@ __all__ = [
     "IncidentArtifact",
     "IncidentDispatch",
     "ModelRegistry",
+    "OfficerCameraAccess",
     "StreamSource",
     "User",
 ]

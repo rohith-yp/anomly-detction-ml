@@ -5,20 +5,23 @@ from pathlib import Path
 
 from backend.config import (
     ACCIDENT_THRESHOLD,
+    CRASH_CAMERAS,
     DEFAULT_CAMERAS,
     ENABLE_FIRE_MODEL,
     FIRE_MODEL_RUNTIME,
     FIRE_THRESHOLD,
     MODEL_NAME,
     MODEL_PATHS,
+    VIOLENCE_CAMERAS,
     VIOLENCE_THRESHOLD,
 )
 
 
-VIOLENCE_MODEL_ID = "MODEL-VIOLENCE-V6"
+VIOLENCE_MODEL_ID = "MODEL-VIOLENCE-V11"
 CRASH_MODEL_ID = "MODEL-CRASH-LSTM"
 PEOPLE_COUNTER_MODEL_ID = "MODEL-PEOPLE-COUNTER"
-FIRE_MODEL_ID = "MODEL-FIRE-RESERVED"
+VEHICLE_COUNTER_MODEL_ID = "MODEL-VEHICLE-COUNTER"
+FIRE_MODEL_ID = "MODEL-FIRE-YOLOV8"
 
 
 def camera_display_name(camera_id: str) -> str:
@@ -34,6 +37,14 @@ def simulator_source_id(camera_id: str) -> str:
     return f"SRC-{normalized}-SIMULATOR"
 
 
+def default_detection_profile(camera_id: str) -> str:
+    if camera_id in VIOLENCE_CAMERAS:
+        return "violence"
+    if camera_id in CRASH_CAMERAS:
+        return "crash"
+    return "all"
+
+
 def default_camera_row(camera_id: str) -> dict:
     return {
         "id": camera_id,
@@ -43,6 +54,7 @@ def default_camera_row(camera_id: str) -> dict:
         "active_source_id": simulator_source_id(camera_id),
         "health_status": "unknown",
         "health_summary": {"origin": "phase1-baseline"},
+        "detection_profile": default_detection_profile(camera_id),
     }
 
 
@@ -139,11 +151,30 @@ def default_model_rows(repo_root: Path | None = None) -> list[dict]:
                 "primary_detector": False,
                 "auxiliary_only": True,
                 "sampling_strategy": "non_blocking",
+                "classes": ["person"],
+            },
+        },
+        {
+            "id": VEHICLE_COUNTER_MODEL_ID,
+            "name": "YOLOv8n-VehicleCounter",
+            "task": "vehicle_count",
+            "runtime": "ultralytics",
+            "artifact_path": _stored_path(people_counter_path, root),
+            "config_path": None,
+            "threshold": None,
+            "enabled": True,
+            "health_state": "loaded" if people_counter_path.exists() else "failed",
+            "details": {
+                "origin": "phase4-registry",
+                "primary_detector": False,
+                "auxiliary_only": True,
+                "sampling_strategy": "non_blocking",
+                "classes": ["car", "motorcycle", "bus", "truck"],
             },
         },
         {
             "id": FIRE_MODEL_ID,
-            "name": "Fire Detector (Reserved)",
+            "name": "Vigil-Fire-YOLOv8",
             "task": "fire",
             "runtime": FIRE_MODEL_RUNTIME,
             "artifact_path": _stored_path(fire_path, root),
@@ -154,7 +185,7 @@ def default_model_rows(repo_root: Path | None = None) -> list[dict]:
             "details": {
                 "origin": "phase4-registry",
                 "primary_detector": True,
-                "artifact_contract_required": True,
+                "classes": ["fire"],
                 "available": fire_path.exists(),
             },
         },
@@ -169,7 +200,11 @@ def model_registry_id_for_incident(event_type: str, model_name: str | None = Non
         return VIOLENCE_MODEL_ID
     if event in {"crash", "traffic"} or "crash" in model or "lstm" in model:
         return CRASH_MODEL_ID
-    if event in {"people_count", "people-count"} or "yolo" in model or "people" in model:
+    if event in {"people_count", "people-count"} or "people" in model:
+        return PEOPLE_COUNTER_MODEL_ID
+    if event in {"vehicle_count", "vehicle-count"} or "vehicle" in model:
+        return VEHICLE_COUNTER_MODEL_ID
+    if "yolo" in model:
         return PEOPLE_COUNTER_MODEL_ID
     if event == "fire" or "fire" in model:
         return FIRE_MODEL_ID
