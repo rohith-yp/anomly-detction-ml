@@ -109,4 +109,32 @@ describe('IncidentDetailModal', () => {
 
     expect(screen.getByRole('button', { name: /^dispatch$/i })).toBeDisabled();
   });
+
+  it('surfaces YOLO people count for violence incidents', async () => {
+    apiFetchMock.mockResolvedValue({
+      ok: true,
+      json: async () => [],
+    });
+
+    render(
+      <IncidentDetailModal
+        incident={{
+          ...baseIncident,
+          type: 'violence',
+          description: 'Possible violence detected',
+          people_count: 4,
+        }}
+        isOpen
+        onClose={vi.fn()}
+        onDismiss={vi.fn()}
+        onResolve={vi.fn()}
+        onDispatch={vi.fn()}
+        onComment={vi.fn()}
+        userRole="admin"
+      />,
+    );
+
+    expect(screen.getAllByText(/possible violence detected involving 4 people/i).length).toBeGreaterThan(0);
+    expect(screen.getByText(/yolo: 4 people/i)).toBeInTheDocument();
+  });
 });

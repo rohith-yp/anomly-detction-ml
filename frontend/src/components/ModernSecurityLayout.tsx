@@ -26,6 +26,7 @@ import {
   Shield
 } from 'lucide-react';
 import { useTheme } from './ThemeProvider';
+import { useI18n } from '../i18n/I18nProvider';
 import { useRealtimeIncidents } from '../hooks/useRealtimeIncidents';
 import { useLiveStatus } from '../hooks/useLiveStatus';
 import { vigilClasses } from './vigil-theme';
@@ -40,6 +41,7 @@ import { OfficerReports } from './OfficerReports';
 import { AdminReports } from './AdminReports';
 
 import { DemoRequestsTab } from './DemoRequestsTab';
+import { LiveDemoPanel } from './LiveDemoPanel';
 
 import { IncidentDetailModal } from './IncidentDetailModal';
 import { StatusWidget } from './StatusWidget';
@@ -64,6 +66,7 @@ export function ModernSecurityLayout({
 }: ModernSecurityLayoutProps) {
   const [showQuickPanel, setShowQuickPanel] = useState(false);
   const { theme, toggleTheme } = useTheme();
+  const { t, locale, setLocale } = useI18n();
 
   // Use live status polling hook (only for admin and officer)
   // Only Admin can see/toggle Live Status, Officer sees read-only via effectiveOffline logic
@@ -295,27 +298,30 @@ export function ModernSecurityLayout({
   // Navigation items based on role
   const getNavItems = () => {
     const adminItems = [
-      { id: 'live', label: 'Live Monitor', icon: Camera, badge: null },
-      { id: 'incidents', label: 'Incidents', icon: AlertCircle, badge: activeAlerts },
-      { id: 'active-dispatches', label: 'Active Dispatches', icon: Shield, badge: activeDispatches.length },
-      { id: 'cameras', label: 'Cameras', icon: Settings, badge: null },
-      { id: 'users', label: 'Users', icon: Users, badge: null },
-      { id: 'demos', label: 'Demo Requests', icon: CalendarDays, badge: null },
-      { id: 'reports', label: 'Reports', icon: FileText, badge: null },
-      { id: 'health', label: 'System Health', icon: Activity, badge: null },
+      { id: 'live', label: t('nav.live'), icon: Camera, badge: null },
+      { id: 'live-demo', label: t('nav.liveDemo'), icon: Volume2, badge: null },
+      { id: 'incidents', label: t('nav.incidents'), icon: AlertCircle, badge: activeAlerts },
+      { id: 'active-dispatches', label: t('nav.activeDispatches'), icon: Shield, badge: activeDispatches.length },
+      { id: 'cameras', label: t('nav.cameras'), icon: Settings, badge: null },
+      { id: 'users', label: t('nav.users'), icon: Users, badge: null },
+      { id: 'demos', label: t('nav.demos'), icon: CalendarDays, badge: null },
+      { id: 'reports', label: t('nav.reports'), icon: FileText, badge: null },
+      { id: 'health', label: t('nav.health'), icon: Activity, badge: null },
     ];
 
     const officerItems = [
-      { id: 'live', label: 'Live Monitor', icon: Camera, badge: null },
-      { id: 'incidents', label: 'Active Incidents', icon: AlertCircle, badge: activeAlerts },
-      { id: 'active-dispatches', label: 'Active Dispatches', icon: Shield, badge: activeDispatches.length },
-      { id: 'reports', label: 'Reports', icon: FileText, badge: null },
+      { id: 'live', label: t('nav.live'), icon: Camera, badge: null },
+      { id: 'incidents', label: t('nav.activeIncidents'), icon: AlertCircle, badge: activeAlerts },
+      { id: 'active-dispatches', label: t('nav.activeDispatches'), icon: Shield, badge: activeDispatches.length },
+      { id: 'cameras', label: t('nav.cameras'), icon: Settings, badge: null },
+      { id: 'users', label: t('nav.users'), icon: Users, badge: null },
+      { id: 'reports', label: t('nav.reports'), icon: FileText, badge: null },
     ];
 
     const authorityItems = [
-      { id: 'live', label: 'Live Monitor', icon: Camera, badge: null },
-      { id: 'incidents', label: 'Incidents', icon: AlertCircle, badge: activeAlerts },
-      { id: 'my-dispatches', label: 'My Dispatches', icon: Shield, badge: myActiveDispatches.length },
+      { id: 'live', label: t('nav.live'), icon: Camera, badge: null },
+      { id: 'incidents', label: t('nav.incidents'), icon: AlertCircle, badge: activeAlerts },
+      { id: 'my-dispatches', label: t('nav.myDispatches'), icon: Shield, badge: myActiveDispatches.length },
     ];
 
     if (role === 'admin') return adminItems;
@@ -333,9 +339,9 @@ export function ModernSecurityLayout({
   }, [allowedViewIds, currentView, onNavigate]);
 
   const getRoleTitle = () => {
-    if (role === 'admin') return 'Command Center';
-    if (role === 'officer') return 'Officer Station';
-    return 'Security Command';
+    if (role === 'admin') return t('header.commandCenter');
+    if (role === 'officer') return t('header.officerStation');
+    return t('header.securityCommand');
   };
 
   return (
@@ -343,6 +349,27 @@ export function ModernSecurityLayout({
       <div className={`min-h-screen bg-transparent relative overflow-hidden`}>
         {/* Content Layer - needs z-index to be above animated background */}
         <div className="relative z-10">
+          {/* Backend unreachable banner — prevents judges from thinking the
+              app is broken when the backend is just offline. Only shown when
+              systemStatus reports offline AND offlineMode wasn't explicitly
+              enabled by the operator. */}
+          {!backendOnline && !offlineMode && (
+            <div className="flex items-center justify-between gap-3 border-b border-red-500/40 bg-red-500/10 px-4 py-2 text-sm text-red-700 dark:text-red-200">
+              <div className="flex items-center gap-2">
+                <WifiOff className="h-4 w-4" />
+                <span>
+                  Backend unreachable — live updates are paused. Check the server, then click Retry.
+                </span>
+              </div>
+              <button
+                type="button"
+                onClick={() => { void refreshStatus(); }}
+                className="rounded border border-red-400/60 px-2 py-1 text-xs font-semibold uppercase tracking-wide text-red-700 hover:bg-red-500/20 dark:text-red-100"
+              >
+                Retry
+              </button>
+            </div>
+          )}
           {/* Top Header - Professional Command Center Style */}
           <header className={`border-b ${vigilClasses.border} bg-white/80 dark:bg-black/40 backdrop-blur-xl sticky top-0 z-50`}>
             <div className="px-4 sm:px-6 py-3">
@@ -369,25 +396,25 @@ export function ModernSecurityLayout({
                           : 'border-gray-500/50 text-gray-400 hover:bg-gray-700/50'
                           } ${offlineLoading ? 'opacity-60 cursor-wait' : ''}`}
                         title={showLive
-                          ? `LIVE - Backend is active`
+                          ? t('header.tooltipLive')
                           : backendOnline
-                            ? 'OFFLINE - Backend is paused'
-                            : 'OFFLINE - Backend not reachable'}
+                            ? t('header.tooltipPaused')
+                            : t('header.tooltipUnreachable')}
                         disabled={!backendOnline || offlineLoading}
                         aria-pressed={showLive}
-                        aria-label={showLive ? 'Set system OFFLINE' : 'Set system LIVE'}
+                        aria-label={showLive ? t('header.setOffline') : t('header.setLive')}
                       >
                         {offlineLoading ? (
-                          <span className="flex items-center"><span className="loader mr-2 w-3 h-3 border-2 border-t-2 border-gray-400 rounded-full animate-spin" />Toggling...</span>
+                          <span className="flex items-center"><span className="loader mr-2 w-3 h-3 border-2 border-t-2 border-gray-400 rounded-full animate-spin" />{t('header.toggling')}</span>
                         ) : !effectiveOffline ? (
                           <>
                             <Wifi className="w-3.5 h-3.5 mr-1.5 animate-pulse" />
-                            LIVE
+                            {t('common.live')}
                           </>
                         ) : (
                           <>
                             <WifiOff className="w-3.5 h-3.5 mr-1.5" />
-                            OFFLINE
+                            {t('common.offline')}
                           </>
                         )}
                       </Button>
@@ -399,11 +426,10 @@ export function ModernSecurityLayout({
                       )}
                       <div className="flex flex-col gap-0.5">
                         <span className="text-xs font-semibold text-gray-900 dark:text-white">
-                          {onlineCamerasCount}/{totalCameras} Cameras Online
+                          {t('header.camerasOnline', { online: onlineCamerasCount, total: totalCameras })}
                         </span>
-                        {/* System: Operational/Offline removed, toggle already shows LIVE/OFFLINE */}
                         <span className="text-xs text-gray-700 dark:text-gray-400">
-                          Last Update: <span className="font-mono">{lastUpdate.slice(11, 19)}</span>
+                          {t('header.lastUpdate')}: <span className="font-mono">{lastUpdate.slice(11, 19)}</span>
                         </span>
                       </div>
                     </div>
@@ -412,12 +438,12 @@ export function ModernSecurityLayout({
                       {effectiveOffline ? (
                         <>
                           <div className="w-2 h-2 bg-red-500 rounded-full" />
-                          <span className="text-sm text-red-600 dark:text-red-400 font-semibold uppercase tracking-wider">System Offline</span>
+                          <span className="text-sm text-red-600 dark:text-red-400 font-semibold uppercase tracking-wider">{t('header.systemOffline')}</span>
                         </>
                       ) : (
                         <>
                           <div className="w-2 h-2 bg-green-500 rounded-full animate-pulse" />
-                          <span className="text-sm text-green-700 dark:text-green-400 font-semibold">All Systems Active</span>
+                          <span className="text-sm text-green-700 dark:text-green-400 font-semibold">{t('header.systemActive')}</span>
                         </>
                       )}
                     </div>
@@ -432,7 +458,7 @@ export function ModernSecurityLayout({
                     size="sm"
                     onClick={toggleSound}
                     className="relative"
-                    title={soundEnabled ? 'Mute alert sounds' : 'Enable alert sounds'}
+                    title={soundEnabled ? t('header.muteSound') : t('header.enableSound')}
                   >
                     {soundEnabled ? (
                       <Volume2 className="w-5 h-5 text-green-400" />
@@ -447,13 +473,25 @@ export function ModernSecurityLayout({
                     size="sm"
                     onClick={toggleTheme}
                     className="relative"
-                    title={theme === 'dark' ? 'Switch to light mode' : 'Switch to dark mode'}
+                    title={theme === 'dark' ? t('theme.switchLight') : t('theme.switchDark')}
                   >
                     {theme === 'dark' ? (
                       <Sun className="w-5 h-5 text-amber-400" />
                     ) : (
                       <Moon className="w-5 h-5 text-slate-600" />
                     )}
+                  </Button>
+
+                  {/* Language Toggle */}
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
+                    className="relative px-2 text-xs font-semibold"
+                    title={locale === 'ar' ? 'Switch to English' : 'التبديل إلى العربية'}
+                    aria-label={t('common.language')}
+                  >
+                    {locale === 'ar' ? 'EN' : 'ع'}
                   </Button>
 
                   {/* Alerts */}
@@ -463,7 +501,7 @@ export function ModernSecurityLayout({
                       size="sm"
                       className="relative"
                       onClick={() => setIsNotificationsOpen((prev) => !prev)}
-                      aria-label="Open incident notifications"
+                      aria-label={t('header.notifications')}
                     >
                       <Bell className="w-5 h-5" />
                       {unreadNotificationCount > 0 && (
@@ -484,9 +522,9 @@ export function ModernSecurityLayout({
                         >
                           <div className="px-4 py-3 border-b border-gray-200/70 dark:border-gray-700/60 flex items-center justify-between">
                             <div>
-                              <p className="text-sm font-semibold text-gray-900 dark:text-white">Incident Notifications</p>
+                              <p className="text-sm font-semibold text-gray-900 dark:text-white">{t('header.notificationsTitle')}</p>
                               <p className="text-xs text-gray-600 dark:text-gray-400">
-                                {unreadNotificationCount} unread
+                                {t('header.notificationsUnread', { count: unreadNotificationCount })}
                               </p>
                             </div>
                             {notificationItems.length > 0 && (
@@ -500,7 +538,7 @@ export function ModernSecurityLayout({
                                   setReadIncidentIds(next);
                                 }}
                               >
-                                Mark all read
+                                {t('header.notificationsMarkAll')}
                               </Button>
                             )}
                           </div>
@@ -509,8 +547,8 @@ export function ModernSecurityLayout({
                             {notificationItems.length === 0 ? (
                               <div className="px-4 py-8 text-center">
                                 <Bell className="w-8 h-8 mx-auto text-gray-400 dark:text-gray-500 mb-2" />
-                                <p className="text-sm text-gray-700 dark:text-gray-300">No new notifications</p>
-                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">You are all caught up.</p>
+                                <p className="text-sm text-gray-700 dark:text-gray-300">{t('header.notificationsEmpty')}</p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">{t('header.notificationsEmptyHint')}</p>
                               </div>
                             ) : (
                               <div className="p-2 space-y-2">
@@ -518,6 +556,7 @@ export function ModernSecurityLayout({
                                   const unread = !readIncidentIds.has(inc.id);
                                   const incidentMeta = getIncidentMeta(inc.type, {
                                     peopleCount: inc.people_count,
+                                    vehicleCount: inc.vehicle_count,
                                     description: inc.description,
                                   });
                                   const toneStyles = getIncidentToneStyles(incidentMeta.tone);
@@ -546,11 +585,9 @@ export function ModernSecurityLayout({
                                           </div>
                                           <p className="text-xs text-gray-700 dark:text-gray-300 mt-0.5 truncate flex items-center gap-1">
                                             <MapPin className="w-3 h-3" />
-                                            {inc.location || inc.cameraId || 'Unknown location'}
+                                            {inc.location || inc.cameraId || t('incidents.unknownLocation')}
                                           </p>
-                                          {inc.description && (
-                                            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{inc.description}</p>
-                                          )}
+                                          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{incidentMeta.summary}</p>
                                           <div className="flex items-center justify-between mt-2">
                                             <p className="text-[11px] text-gray-500 dark:text-gray-400 flex items-center gap-1">
                                               <Clock3 className="w-3 h-3" />
@@ -564,7 +601,7 @@ export function ModernSecurityLayout({
                                                 e.stopPropagation();
                                                 dismissIncidentNotification(inc.id);
                                               }}
-                                              aria-label="Dismiss notification"
+                                              aria-label={t('header.dismissNotification')}
                                             >
                                               <X className="w-4 h-4" />
                                             </Button>
@@ -576,7 +613,7 @@ export function ModernSecurityLayout({
                                                 className="h-8 bg-blue-600 hover:bg-blue-700"
                                                 onClick={() => void acknowledgeIncident(inc.id)}
                                               >
-                                                Acknowledge
+                                                {t('common.acknowledge')}
                                               </Button>
                                             )}
                                             {canQuickClose && (
@@ -586,7 +623,7 @@ export function ModernSecurityLayout({
                                                   className="h-8 bg-green-600 hover:bg-green-700"
                                                   onClick={() => void resolveIncident(inc.id)}
                                                 >
-                                                  Resolve
+                                                  {t('common.resolve')}
                                                 </Button>
                                                 <Button
                                                   size="sm"
@@ -594,7 +631,7 @@ export function ModernSecurityLayout({
                                                   className="h-8 border-orange-500 text-orange-600 hover:bg-orange-50 dark:text-orange-300 dark:hover:bg-orange-950/30"
                                                   onClick={() => void dismissIncident(inc.id)}
                                                 >
-                                                  Dismiss
+                                                  {t('common.dismiss')}
                                                 </Button>
                                               </>
                                             )}
@@ -604,7 +641,7 @@ export function ModernSecurityLayout({
                                               className="h-8"
                                               onClick={() => handleOpenIncidentFromNotification(inc.id)}
                                             >
-                                              Open
+                                              {t('common.open')}
                                             </Button>
                                           </div>
                                         </div>
@@ -626,7 +663,7 @@ export function ModernSecurityLayout({
                                 onNavigate('incidents');
                               }}
                             >
-                              View all incidents
+                              {t('header.viewAllIncidents')}
                             </Button>
                           </div>
                         </motion.div>
@@ -641,7 +678,7 @@ export function ModernSecurityLayout({
                     onClick={() => setShowQuickPanel(!showQuickPanel)}
                   >
                     <Activity className="w-4 h-4 mr-2" />
-                    Quick Stats
+                    {t('header.quickStats')}
                     <ChevronDown className="w-3 h-3 ml-1" />
                   </Button>
 
@@ -674,20 +711,20 @@ export function ModernSecurityLayout({
                   >
                     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 pb-2">
                       <div className="bg-white dark:bg-[#13182b] border border-white dark:border-gray-800 rounded-lg shadow-lg p-4 flex flex-col gap-2">
-                        <p className="text-xs font-extrabold text-black dark:text-white mb-1">System Status</p>
+                        <p className="text-xs font-extrabold text-black dark:text-white mb-1">{t('quickStats.systemStatus')}</p>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-extrabold text-black dark:text-cyan-300">API</span>
+                          <span className="text-sm font-extrabold text-black dark:text-cyan-300">{t('quickStats.api')}</span>
                           <span className={`text-xs px-2 py-0.5 rounded font-extrabold ${
                             backendOnline
                               ? 'bg-green-400 text-black dark:bg-green-700/30 dark:text-green-300'
                               : 'bg-red-300 text-black dark:bg-red-700/30 dark:text-red-300'
                           }`}>
-                            {backendOnline ? 'healthy' : 'offline'}
+                            {backendOnline ? t('quickStats.healthy') : t('quickStats.offline')}
                           </span>
                           <span className="text-xs text-black dark:text-gray-300 ml-2 font-extrabold">{apiLatency}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-extrabold text-black dark:text-cyan-300">Database</span>
+                          <span className="text-sm font-extrabold text-black dark:text-cyan-300">{t('quickStats.database')}</span>
                           <span className={`text-xs px-2 py-0.5 rounded font-extrabold ${
                             databaseLabel === 'connected'
                               ? 'bg-green-400 text-black dark:bg-green-700/30 dark:text-green-300'
@@ -697,24 +734,24 @@ export function ModernSecurityLayout({
                           </span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-extrabold text-black dark:text-cyan-300">Cameras</span>
+                          <span className="text-sm font-extrabold text-black dark:text-cyan-300">{t('quickStats.cameras')}</span>
                           <span className="text-xs px-2 py-0.5 rounded bg-blue-400 text-black dark:bg-blue-700/30 dark:text-blue-300 font-extrabold">{onlineCamerasCount}/{totalCameras}</span>
                         </div>
                         <div className="flex items-center gap-2">
-                          <span className="text-sm font-extrabold text-black dark:text-cyan-300">Uptime</span>
+                          <span className="text-sm font-extrabold text-black dark:text-cyan-300">{t('quickStats.uptime')}</span>
                           <span className="text-xs px-2 py-0.5 rounded bg-gray-400 text-black dark:bg-gray-700/30 dark:text-gray-200 font-extrabold">{uptimeLabel}</span>
                         </div>
                       </div>
                       <div className={`${vigilClasses.card} p-4 flex flex-col gap-2`}>
-                        <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Polling</p>
-                        <span className={`text-lg font-bold ${isPolling ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>{isPolling ? 'Enabled' : 'Paused'}</span>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">System refreshes every 60s</p>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">Last Update: <span className="font-mono">{lastUpdate.slice(11, 19)}</span></p>
+                        <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">{t('quickStats.polling')}</p>
+                        <span className={`text-lg font-bold ${isPolling ? 'text-green-600 dark:text-green-400' : 'text-red-500'}`}>{isPolling ? t('quickStats.pollingEnabled') : t('quickStats.pollingPaused')}</span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('quickStats.pollingHint')}</p>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('header.lastUpdate')}: <span className="font-mono">{lastUpdate.slice(11, 19)}</span></p>
                       </div>
                       <div className={`${vigilClasses.card} p-4 flex flex-col gap-2`}>
-                        <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">Offline Mode</p>
-                        <span className={`text-lg font-bold ${effectiveOffline ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>{effectiveOffline ? 'ON' : 'OFF'}</span>
-                        <p className="text-xs text-gray-500 dark:text-gray-400">When ON, no incidents or notifications are created.</p>
+                        <p className="text-xs font-semibold text-gray-700 dark:text-gray-300 mb-1">{t('quickStats.offlineMode')}</p>
+                        <span className={`text-lg font-bold ${effectiveOffline ? 'text-red-500' : 'text-green-600 dark:text-green-400'}`}>{effectiveOffline ? t('quickStats.offlineOn') : t('quickStats.offlineOff')}</span>
+                        <p className="text-xs text-gray-500 dark:text-gray-400">{t('quickStats.offlineHint')}</p>
                       </div>
                     </div>
                   </motion.div>
@@ -761,7 +798,43 @@ export function ModernSecurityLayout({
 
           {/* Main Content Area */}
           <main className="p-4 sm:p-6 overflow-y-auto max-h-[calc(100vh-140px)]">
-            {currentView === 'live' && <DVRCameraGrid role={role} />}
+            {currentView === 'live' && (
+              <>
+                {role === 'admin' && (
+                  <button
+                    type="button"
+                    onClick={() => onNavigate('live-demo')}
+                    className="group relative mb-6 block w-full overflow-hidden rounded-2xl border border-blue-500/40 bg-gradient-to-r from-blue-600/15 via-blue-500/10 to-cyan-500/15 p-5 text-left shadow-lg shadow-blue-500/10 transition hover:from-blue-600/25 hover:to-cyan-500/25"
+                  >
+                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+                      <div className="flex items-center gap-4">
+                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-500/20 ring-1 ring-blue-400/40">
+                          <Camera className="h-6 w-6 text-blue-400" />
+                        </div>
+                        <div>
+                          <div className="text-xs uppercase tracking-widest text-blue-300">
+                            Live Demo
+                          </div>
+                          <div className="mt-0.5 text-lg font-bold text-white">
+                            Run violence detection on your webcam — in real time
+                          </div>
+                          <div className="mt-1 text-xs text-blue-100/80">
+                            Point any camera at the screen; predictions appear in under a second.
+                          </div>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-2 self-end sm:self-center">
+                        <span className="rounded-full bg-blue-500/90 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white group-hover:bg-blue-500">
+                          Launch demo
+                        </span>
+                      </div>
+                    </div>
+                    <div className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/5 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
+                  </button>
+                )}
+                <DVRCameraGrid role={role} />
+              </>
+            )}
             {currentView === 'incidents' && (
               <IncidentsView
                 role={role}
@@ -779,7 +852,7 @@ export function ModernSecurityLayout({
             {currentView === 'active-dispatches' && (
               <DispatchesView
                 role={role}
-                title="Active Missions"
+                title={t('incidents.activeMissions')}
                 incidents={activeDispatches}
                 onResolve={resolveIncident}
                 onDismiss={dismissIncident}
@@ -806,7 +879,10 @@ export function ModernSecurityLayout({
             {currentView === 'cameras' && <CameraManagement />}
             {currentView === 'reports' && (role === 'security' ? <OfficerReports /> : <AdminReports />)}
             {currentView === 'demos' && role === 'admin' && <DemoRequestsTab />}
-            {currentView === 'health' && <SystemHealthView />}
+            {currentView === 'live-demo' && role === 'admin' && <LiveDemoPanel />}
+            {currentView === 'health' && (
+              <SystemHealthView role={role} />
+            )}
           </main>
 
           {/* Incident Detail Modal */}

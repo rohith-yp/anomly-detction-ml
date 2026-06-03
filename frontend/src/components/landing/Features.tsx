@@ -1,12 +1,14 @@
 import { motion, useScroll, useTransform } from 'motion/react';
 import { Car, Shield, Users } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface FeaturesProps {
   theme: 'light' | 'dark';
 }
 
 export function Features({ theme }: FeaturesProps) {
+  const { t } = useI18n();
   // Parallax scrolling effect for background
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 3000], [0, -300]);
@@ -15,49 +17,49 @@ export function Features({ theme }: FeaturesProps) {
   const features = [
     {
       icon: Car,
-      title: 'Accident Detection',
-      tagline: 'Faster Emergency Response',
-      description: 'Instantly detect vehicle collisions and traffic incidents. Reduce emergency response times by up to 40% with automated alerts to your security team.',
+      title: t('landing.features.accident.title'),
+      tagline: t('landing.features.accident.tagline'),
+      description: t('landing.features.accident.description'),
       benefits: [
-        'Minimize accident impact with rapid detection',
-        'Lower insurance costs through quick response',
-        'Improve road safety and traffic flow',
-        'Automated emergency service alerts'
+        t('landing.features.accident.benefit1'),
+        t('landing.features.accident.benefit2'),
+        t('landing.features.accident.benefit3'),
+        t('landing.features.accident.benefit4'),
       ],
       image: 'https://images.unsplash.com/photo-1673187139211-1e7ec3dd60ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjYXIlMjBhY2NpZGVudCUyMG1pbm9yJTIwY29sbGlzaW9ufGVufDF8fHx8MTc2ODM5NTE3NXww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
       stat: '95.8%',
-      statLabel: 'Accuracy Rate'
+      statLabel: t('landing.features.accuracyRate'),
     },
     {
       icon: Shield,
-      title: 'Violence Detection',
-      tagline: 'Protect Your People',
-      description: 'Real-time monitoring for aggressive behavior and violent incidents. Create safer environments for employees, customers, and the public.',
+      title: t('landing.features.violence.title'),
+      tagline: t('landing.features.violence.tagline'),
+      description: t('landing.features.violence.description'),
       benefits: [
-        'Prevent incidents before they escalate',
-        'Protect staff and customer safety',
-        'Reduce liability and legal risks',
-        'Instant security team notifications'
+        t('landing.features.violence.benefit1'),
+        t('landing.features.violence.benefit2'),
+        t('landing.features.violence.benefit3'),
+        t('landing.features.violence.benefit4'),
       ],
       image: 'https://images.unsplash.com/photo-1591073214788-90028ecf6798?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwZW9wbGUlMjBmaWdodGluZyUyMGNvbmZyb250YXRpb24lMjBzZWN1cml0eXxlbnwxfHx8fDE3NjgzOTU0MDd8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
       stat: '96.2%',
-      statLabel: 'Accuracy Rate'
+      statLabel: t('landing.features.accuracyRate'),
     },
     {
       icon: Users,
-      title: 'People Counting',
-      tagline: 'Optimize Your Operations',
-      description: 'Track foot traffic and occupancy levels in real-time. Make data-driven decisions to optimize staffing, marketing, and customer experience.',
+      title: t('landing.features.people.title'),
+      tagline: t('landing.features.people.tagline'),
+      description: t('landing.features.people.description'),
       benefits: [
-        'Optimize staff scheduling and reduce costs',
-        'Monitor capacity limits and compliance',
-        'Understand customer flow patterns',
-        'Measure marketing campaign effectiveness'
+        t('landing.features.people.benefit1'),
+        t('landing.features.people.benefit2'),
+        t('landing.features.people.benefit3'),
+        t('landing.features.people.benefit4'),
       ],
       image: 'https://images.unsplash.com/photo-1698487346343-073614df5ac4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwZW9wbGUlMjB3YWxraW5nJTIwZGV0ZWN0aW9uJTIwY291bnRpbmd8ZW58MXx8fHwxNzY4Mzk1MzQ0fDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
       stat: '97.1%',
-      statLabel: 'Accuracy Rate'
-    }
+      statLabel: t('landing.features.accuracyRate'),
+    },
   ];
 
   return (
@@ -101,19 +103,19 @@ export function Features({ theme }: FeaturesProps) {
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#06b6d4]/10 border border-[#06b6d4]/30 mb-6">
             <span className="text-sm bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] bg-clip-text text-transparent font-medium">
-              Core Capabilities
+              {t('landing.features.badge')}
             </span>
           </div>
           <h2 className={`text-4xl sm:text-5xl lg:text-6xl mb-6 ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Three Powerful Features.<br />
-            One Intelligent Platform.
+            {t('landing.features.headline1')}<br />
+            {t('landing.features.headline2')}
           </h2>
           <p className={`text-xl max-w-3xl mx-auto ${
             theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
           }`}>
-            Transform your existing camera infrastructure into an intelligent safety and analytics system
+            {t('landing.features.subhead')}
           </p>
         </motion.div>
 

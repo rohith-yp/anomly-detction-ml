@@ -327,6 +327,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                       autoPlay
                       muted
                       playsInline
+                      loop
                       controls
                     />
                   ) : (

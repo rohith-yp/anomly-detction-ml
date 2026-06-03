@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { X, User, Mail, Phone, Building, Loader2 } from 'lucide-react';
 import { apiFetch, buildAuthHeaders } from '@/utils/api';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface DemoModalProps {
   isOpen: boolean;
@@ -10,6 +11,7 @@ interface DemoModalProps {
 }
 
 export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
+  const { t } = useI18n();
   const [formData, setFormData] = useState({
     fullName: '',
     email: '',
@@ -51,7 +53,7 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
 
       if (response.ok) {
         setMessageType('success');
-        setSubmitMessage('✓ Demo request submitted successfully! We\'ll contact you soon.');
+        setSubmitMessage('✓ ' + t('demoModal.successToast'));
         setFormData({
           fullName: '',
           email: '',
@@ -67,11 +69,11 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
         }, 2000);
       } else {
         setMessageType('error');
-        setSubmitMessage('✗ Submission failed. Please try again.');
+        setSubmitMessage('✗ ' + t('demoModal.errorToast'));
       }
     } catch (error) {
       setMessageType('error');
-      setSubmitMessage('✗ Network error. Please check your connection.');
+      setSubmitMessage('✗ ' + t('demoModal.networkError'));
     } finally {
       setIsSubmitting(false);
     }
@@ -120,9 +122,9 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
             <div className={`p-8 border-b ${theme === 'dark' ? 'border-[#06b6d4]/20' : 'border-gray-100'
               }`}>
               <h2 className={`text-3xl mb-2 font-bold ${theme === 'dark' ? 'text-white' : 'text-gray-900'
-                }`}>Request a Demo</h2>
+                }`}>{t('demoModal.title')}</h2>
               <p className={theme === 'dark' ? 'text-[#cbd5e1]' : 'text-gray-600'}>
-                Experience VIGIL&apos;s AI-powered surveillance capabilities
+                {t('demoModal.subtitle')}
               </p>
             </div>
 
@@ -153,7 +155,7 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
                 />
                 <label className={`absolute left-12 top-4 transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-base peer-focus:top-1 peer-focus:text-xs peer-focus:text-[#06b6d4] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-xs ${theme === 'dark' ? 'text-[#94a3b8]' : 'text-gray-500'
                   }`}>
-                  Full Name *
+                  {t('demoModal.fullName')}
                 </label>
                 <User className={`absolute left-4 top-4 w-5 h-5 ${theme === 'dark' ? 'text-[#06b6d4]' : 'text-gray-400 peer-focus:text-[#06b6d4]'
                   }`} />
@@ -175,7 +177,7 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
                 />
                 <label className={`absolute left-12 top-4 transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-base peer-focus:top-1 peer-focus:text-xs peer-focus:text-[#06b6d4] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-xs ${theme === 'dark' ? 'text-[#94a3b8]' : 'text-gray-500'
                   }`}>
-                  Email Address *
+                  {t('demoModal.email')}
                 </label>
                 <Mail className={`absolute left-4 top-4 w-5 h-5 ${theme === 'dark' ? 'text-[#06b6d4]' : 'text-gray-400 peer-focus:text-[#06b6d4]'
                   }`} />
@@ -197,7 +199,7 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
                 />
                 <label className={`absolute left-12 top-4 transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-base peer-focus:top-1 peer-focus:text-xs peer-focus:text-[#06b6d4] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-xs ${theme === 'dark' ? 'text-[#94a3b8]' : 'text-gray-500'
                   }`}>
-                  Phone Number *
+                  {t('demoModal.phone')}
                 </label>
                 <Phone className={`absolute left-4 top-4 w-5 h-5 ${theme === 'dark' ? 'text-[#06b6d4]' : 'text-gray-400 peer-focus:text-[#06b6d4]'
                   }`} />
@@ -219,7 +221,7 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
                 />
                 <label className={`absolute left-12 top-4 transition-all peer-placeholder-shown:top-4 peer-placeholder-shown:text-base peer-focus:top-1 peer-focus:text-xs peer-focus:text-[#06b6d4] peer-[:not(:placeholder-shown)]:top-1 peer-[:not(:placeholder-shown)]:text-xs ${theme === 'dark' ? 'text-[#94a3b8]' : 'text-gray-500'
                   }`}>
-                  Organization *
+                  {t('demoModal.organization')}
                 </label>
                 <Building className={`absolute left-4 top-4 w-5 h-5 ${theme === 'dark' ? 'text-[#06b6d4]' : 'text-gray-400 peer-focus:text-[#06b6d4]'
                   }`} />
@@ -236,12 +238,12 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
                     : 'bg-white border-gray-200 text-gray-900 focus:border-[#06b6d4] focus:ring-1 focus:ring-[#06b6d4]/20'
                     }`}
                 >
-                  <option value="">Select your role</option>
-                  <option value="security">🛡️ Security Director</option>
-                  <option value="it">💻 IT Manager</option>
-                  <option value="operations">⚙️ Operations Manager</option>
-                  <option value="executive">👔 Executive</option>
-                  <option value="other">🔧 Other</option>
+                  <option value="">{t('demoModal.selectRole')}</option>
+                  <option value="security">🛡️ {t('demoModal.roleSecurity')}</option>
+                  <option value="it">💻 {t('demoModal.roleIt')}</option>
+                  <option value="operations">⚙️ {t('demoModal.roleOps')}</option>
+                  <option value="executive">👔 {t('demoModal.roleExec')}</option>
+                  <option value="other">🔧 {t('demoModal.roleOther')}</option>
                 </select>
               </div>
 
@@ -256,11 +258,11 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
                     : 'bg-white border-gray-200 text-gray-900 focus:border-[#06b6d4] focus:ring-1 focus:ring-[#06b6d4]/20'
                     }`}
                 >
-                  <option value="">Select camera range</option>
-                  <option value="1-10">📹 1-10 cameras</option>
-                  <option value="11-50">📹 11-50 cameras</option>
-                  <option value="51-200">📹 51-200 cameras</option>
-                  <option value="200+">📹 200+ cameras</option>
+                  <option value="">{t('demoModal.selectCameras')}</option>
+                  <option value="1-10">📹 {t('demoModal.cameras1')}</option>
+                  <option value="11-50">📹 {t('demoModal.cameras11')}</option>
+                  <option value="51-200">📹 {t('demoModal.cameras51')}</option>
+                  <option value="200+">📹 {t('demoModal.cameras200')}</option>
                 </select>
               </div>
 
@@ -272,7 +274,7 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
                   onChange={handleChange}
                   maxLength={500}
                   rows={4}
-                  placeholder="Tell us about your security needs"
+                  placeholder={t('demoModal.messagePlaceholder')}
                   className={`w-full px-4 py-4 border rounded-lg focus:outline-none resize-none ${theme === 'dark'
                     ? 'bg-[#06b6d4]/5 border-[#06b6d4]/20 text-white placeholder-gray-500 focus:border-[#06b6d4]'
                     : 'bg-white border-gray-200 text-gray-900 placeholder-gray-400 focus:border-[#06b6d4] focus:ring-1 focus:ring-[#06b6d4]/20'
@@ -293,10 +295,10 @@ export function DemoModal({ isOpen, onClose, theme }: DemoModalProps) {
                 {isSubmitting ? (
                   <>
                     <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Submitting...</span>
+                    <span>{t('demoModal.submitting')}</span>
                   </>
                 ) : (
-                  <span>🚀 Request Demo Access</span>
+                  <span>🚀 {t('demoModal.submit')}</span>
                 )}
               </button>
 

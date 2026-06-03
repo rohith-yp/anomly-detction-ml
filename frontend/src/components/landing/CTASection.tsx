@@ -1,6 +1,7 @@
 import { motion, useScroll, useTransform } from 'motion/react';
 import { ArrowRight, Shield, Zap, CheckCircle } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface CTASectionProps {
   theme: 'light' | 'dark';
@@ -8,6 +9,7 @@ interface CTASectionProps {
 }
 
 export function CTASection({ theme, onBookDemo }: CTASectionProps) {
+  const { t } = useI18n();
   // Parallax scrolling effect for background
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 8000], [0, -300]);
@@ -68,19 +70,19 @@ export function CTASection({ theme, onBookDemo }: CTASectionProps) {
                 transition={{ delay: 0.2 }}
               >
                 <h2 className="text-4xl sm:text-5xl text-white mb-6 font-bold">
-                  Ready to Transform Your Security?
+                  {t('landing.cta.headline')}
                 </h2>
                 <p className="text-lg text-white/90 mb-8">
-                  Join leading organizations using VIGIL to protect their people and optimize operations.
+                  {t('landing.cta.subhead')}
                 </p>
 
                 {/* Benefits */}
                 <div className="space-y-4 mb-8">
                   {[
-                    'Deploy in under 48 hours',
-                    'Works with existing cameras',
-                    '30-day money-back guarantee',
-                    'Free consultation & setup'
+                    t('landing.cta.b1'),
+                    t('landing.cta.b2'),
+                    t('landing.cta.b3'),
+                    t('landing.cta.b4'),
                   ].map((benefit, index) => (
                     <motion.div
                       key={index}
@@ -106,15 +108,15 @@ export function CTASection({ theme, onBookDemo }: CTASectionProps) {
                     onClick={onBookDemo}
                     className="group flex items-center justify-center gap-2 px-8 py-4 bg-white text-[#06b6d4] rounded-lg hover:bg-white/90 transition-all shadow-lg hover:shadow-xl font-medium"
                   >
-                    <span>Schedule a Demo</span>
+                    <span>{t('landing.cta.schedule')}</span>
                     <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
                   </motion.button>
-                  <motion.button 
+                  <motion.button
                     whileHover={{ scale: 1.05, y: -2 }}
                     whileTap={{ scale: 0.95 }}
                     className="px-8 py-4 border-2 border-white text-white rounded-lg hover:bg-white/10 transition-all font-medium"
                   >
-                    Contact Sales
+                    {t('landing.cta.contactSales')}
                   </motion.button>
                 </div>
               </motion.div>
@@ -139,7 +141,7 @@ export function CTASection({ theme, onBookDemo }: CTASectionProps) {
                   <Shield className="w-10 h-10 text-white mb-4" />
                 </motion.div>
                 <div className="text-3xl text-white mb-2 font-bold">100+</div>
-                <div className="text-sm text-white/80">Businesses Protected</div>
+                <div className="text-sm text-white/80">{t('landing.cta.stat1')}</div>
               </motion.div>
               <motion.div 
                 whileHover={{ scale: 1.05, y: -4 }}
@@ -152,21 +154,21 @@ export function CTASection({ theme, onBookDemo }: CTASectionProps) {
                   <Zap className="w-10 h-10 text-white mb-4" />
                 </motion.div>
                 <div className="text-3xl text-white mb-2 font-bold">99.9%</div>
-                <div className="text-sm text-white/80">System Uptime</div>
+                <div className="text-sm text-white/80">{t('landing.cta.stat2')}</div>
               </motion.div>
               <motion.div 
                 whileHover={{ scale: 1.05, y: -4 }}
                 className="p-6 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 hover:bg-white/15 transition-all cursor-default"
               >
                 <div className="text-3xl text-white mb-2 font-bold">&lt;48h</div>
-                <div className="text-sm text-white/80">Deployment Time</div>
+                <div className="text-sm text-white/80">{t('landing.cta.stat3')}</div>
               </motion.div>
               <motion.div 
                 whileHover={{ scale: 1.05, y: -4 }}
                 className="p-6 rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 hover:bg-white/15 transition-all cursor-default"
               >
                 <div className="text-3xl text-white mb-2 font-bold">24/7</div>
-                <div className="text-sm text-white/80">Expert Support</div>
+                <div className="text-sm text-white/80">{t('landing.cta.stat4')}</div>
               </motion.div>
             </motion.div>
           </div>

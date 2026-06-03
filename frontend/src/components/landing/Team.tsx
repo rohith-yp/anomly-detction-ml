@@ -1,54 +1,56 @@
 import { motion } from 'motion/react';
 import { Code, Database, Brain, Shield, Zap, Cpu } from 'lucide-react';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface TeamProps {
   theme: 'light' | 'dark';
 }
 
 export function Team({ theme }: TeamProps) {
+  const { t } = useI18n();
   const expertiseAreas = [
     {
       icon: Brain,
-      title: 'AI & Machine Learning',
-      description: 'State-of-the-art deep learning architectures and computer vision models',
+      title: t('landing.team.ai.title'),
+      description: t('landing.team.ai.description'),
       color: 'from-purple-500 to-pink-500',
-      stats: '99.2% Accuracy'
+      stats: t('landing.team.ai.stat'),
     },
     {
       icon: Cpu,
-      title: 'Real-time Processing',
-      description: 'High-performance inference engines with sub-second response times',
+      title: t('landing.team.realtime.title'),
+      description: t('landing.team.realtime.description'),
       color: 'from-blue-500 to-cyan-500',
-      stats: '<100ms Latency'
+      stats: t('landing.team.realtime.stat'),
     },
     {
       icon: Database,
-      title: 'Scalable Infrastructure',
-      description: 'Enterprise-grade cloud architecture supporting millions of events daily',
+      title: t('landing.team.scale.title'),
+      description: t('landing.team.scale.description'),
       color: 'from-green-500 to-emerald-500',
-      stats: '10M+ Events/Day'
+      stats: t('landing.team.scale.stat'),
     },
     {
       icon: Shield,
-      title: 'Security & Compliance',
-      description: 'Military-grade encryption with full regulatory compliance standards',
+      title: t('landing.team.security.title'),
+      description: t('landing.team.security.description'),
       color: 'from-red-500 to-orange-500',
-      stats: 'ISO 27001 Certified'
+      stats: t('landing.team.security.stat'),
     },
     {
       icon: Zap,
-      title: 'Edge Computing',
-      description: 'Optimized for edge deployment with minimal hardware requirements',
+      title: t('landing.team.edge.title'),
+      description: t('landing.team.edge.description'),
       color: 'from-yellow-500 to-amber-500',
-      stats: 'Low Resource'
+      stats: t('landing.team.edge.stat'),
     },
     {
       icon: Code,
-      title: 'API Integration',
-      description: 'RESTful APIs with comprehensive documentation and SDK support',
+      title: t('landing.team.api.title'),
+      description: t('landing.team.api.description'),
       color: 'from-indigo-500 to-purple-500',
-      stats: '99.99% Uptime'
-    }
+      stats: t('landing.team.api.stat'),
+    },
   ];
 
   return (
@@ -71,12 +73,12 @@ export function Team({ theme }: TeamProps) {
           <h2 className={`text-4xl sm:text-5xl mb-4 ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Technology & Expertise
+            {t('landing.team.headline')}
           </h2>
           <p className={`text-lg max-w-2xl mx-auto ${
             theme === 'dark' ? 'text-[#cbd5e1]' : 'text-gray-600'
           }`}>
-            Built on cutting-edge technology with enterprise-grade reliability
+            {t('landing.team.subhead')}
           </p>
         </motion.div>
 
@@ -142,10 +144,10 @@ export function Team({ theme }: TeamProps) {
           className="mt-16 grid grid-cols-2 md:grid-cols-4 gap-6"
         >
           {[
-            { value: '50K+', label: 'Training Hours' },
-            { value: '99.9%', label: 'System Uptime' },
-            { value: '24/7', label: 'Live Monitoring' },
-            { value: 'SOC 2', label: 'Compliant' }
+            { value: '50K+', label: t('landing.team.statsTraining') },
+            { value: '99.9%', label: t('landing.team.statsUptime') },
+            { value: '24/7', label: t('landing.team.statsMonitoring') },
+            { value: 'SOC 2', label: t('landing.team.statsCompliant') }
           ].map((stat, index) => (
             <motion.div
               key={index}

@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react';
 import { Moon, Sun, LogIn } from 'lucide-react';
 import { motion } from 'motion/react';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface NavigationProps {
   theme: 'light' | 'dark';
@@ -11,6 +12,7 @@ interface NavigationProps {
 export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
   const [scrolled, setScrolled] = useState(false);
   const [isOverHero, setIsOverHero] = useState(true);
+  const { locale, setLocale, t } = useI18n();
 
   useEffect(() => {
     const handleScroll = () => {
@@ -121,40 +123,54 @@ export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
               onClick={() => scrollToSection('features')}
               className="transition-colors relative group font-bold text-[#06b6d4] hover:text-[#0ea5e9]"
             >
-              Features
+              {t('landing.nav.features')}
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] group-hover:w-full transition-all duration-300" />
             </motion.button>
-            <motion.button 
+            <motion.button
               whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => scrollToSection('use-cases')}
               className="transition-colors relative group font-bold text-[#06b6d4] hover:text-[#0ea5e9]"
             >
-              Use Cases
+              {t('landing.nav.useCases')}
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] group-hover:w-full transition-all duration-300" />
             </motion.button>
-            <motion.button 
+            <motion.button
               whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => scrollToSection('technology')}
               className="transition-colors relative group font-bold text-[#06b6d4] hover:text-[#0ea5e9]"
             >
-              Technology
+              {t('landing.nav.technology')}
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] group-hover:w-full transition-all duration-300" />
             </motion.button>
-            <motion.button 
+            <motion.button
               whileHover={{ scale: 1.05, y: -2 }}
               whileTap={{ scale: 0.95 }}
               onClick={() => scrollToSection('team')}
               className="transition-colors relative group font-bold text-[#06b6d4] hover:text-[#0ea5e9]"
             >
-              Technology & Expertise
+              {t('landing.nav.expertise')}
               <span className="absolute -bottom-1 left-0 w-0 h-0.5 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] group-hover:w-full transition-all duration-300" />
             </motion.button>
           </div>
 
           {/* Actions */}
-          <div className="flex items-center space-x-4">
+          <div className="flex items-center gap-3">
+            <motion.button
+              whileHover={{ scale: 1.1 }}
+              whileTap={{ scale: 0.95 }}
+              onClick={() => setLocale(locale === 'ar' ? 'en' : 'ar')}
+              className={`inline-flex h-10 min-w-[44px] items-center justify-center rounded-full border px-3 text-sm font-bold shadow-sm transition-all duration-300
+                ${theme === 'dark'
+                  ? 'border-[#06b6d4]/40 bg-[#18181b]/80 text-[#06b6d4] hover:border-[#06b6d4] hover:bg-[#0a0a0a]/90'
+                  : 'border-[#06b6d4]/40 bg-white/80 text-[#06b6d4] hover:border-[#06b6d4] hover:bg-white'}`}
+              aria-label={t('common.language')}
+              title={locale === 'ar' ? 'English' : 'العربية'}
+            >
+              {locale === 'ar' ? 'EN' : 'ع'}
+            </motion.button>
+
             <motion.button
               whileHover={{ scale: 1.13, rotate: 180 }}
               whileTap={{ scale: 0.93 }}
@@ -164,7 +180,7 @@ export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
                 hover:border-[#06b6d4] hover:shadow-[0_0_12px_2px_rgba(6,182,212,0.25)]
                 focus:outline-none focus:ring-2 focus:ring-[#06b6d4]/60
                 ${theme === 'dark' ? 'bg-[#18181b]/80' : 'bg-white/80'}`}
-              aria-label="Toggle theme"
+              aria-label={t('landing.nav.toggleTheme')}
               style={{ boxShadow: '0 2px 12px 0 rgba(6,182,212,0.10)' }}
             >
               {theme === 'dark' ? (
@@ -173,14 +189,14 @@ export function Navigation({ theme, toggleTheme, onLogin }: NavigationProps) {
                 <Moon className="w-6 h-6 text-[#06b6d4] drop-shadow-[0_0_4px_#06b6d4]" />
               )}
             </motion.button>
-            
+
             <motion.button
               whileHover={{ scale: 1.05, boxShadow: '0 10px 30px rgba(6, 182, 212, 0.5)' }}
               whileTap={{ scale: 0.95 }}
               onClick={onLogin}
               className="flex items-center gap-2 px-4 py-2 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] rounded-lg transition-all text-white font-medium"
             >
-              <span>Login</span>
+              <span>{t('common.signIn')}</span>
               <LogIn className="w-4 h-4" />
             </motion.button>
           </div>

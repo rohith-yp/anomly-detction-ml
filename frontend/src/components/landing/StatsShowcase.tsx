@@ -1,5 +1,6 @@
 import { motion } from 'motion/react';
 import { useEffect, useRef, useState } from 'react';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface StatsShowcaseProps {
   theme: 'light' | 'dark';
@@ -55,11 +56,12 @@ function AnimatedNumber({ value, suffix = '' }: { value: string; suffix?: string
 }
 
 export function StatsShowcase({ theme }: StatsShowcaseProps) {
+  const { t } = useI18n();
   const stats = [
-    { value: '40', suffix: '%', label: 'Faster Response Times', sublabel: 'Average incident detection' },
-    { value: '60', suffix: '%', label: 'Cost Reduction', sublabel: 'In security operations' },
-    { value: '99.9', suffix: '%', label: 'System Uptime', sublabel: 'Enterprise reliability' },
-    { value: '24', suffix: '/7', label: 'Real-Time Monitoring', sublabel: 'Always watching' }
+    { value: '40', suffix: '%', label: t('landing.stats.faster.label'), sublabel: t('landing.stats.faster.sublabel') },
+    { value: '60', suffix: '%', label: t('landing.stats.cost.label'), sublabel: t('landing.stats.cost.sublabel') },
+    { value: '99.9', suffix: '%', label: t('landing.stats.uptime.label'), sublabel: t('landing.stats.uptime.sublabel') },
+    { value: '24', suffix: '/7', label: t('landing.stats.monitoring.label'), sublabel: t('landing.stats.monitoring.sublabel') },
   ];
 
   return (
@@ -77,12 +79,12 @@ export function StatsShowcase({ theme }: StatsShowcaseProps) {
           <h2 className={`text-4xl sm:text-5xl mb-4 ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Measurable Business Impact
+            {t('landing.stats.headline')}
           </h2>
           <p className={`text-xl max-w-2xl mx-auto ${
             theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
           }`}>
-            See the difference VIGIL makes to your bottom line
+            {t('landing.stats.subhead')}
           </p>
         </motion.div>
 

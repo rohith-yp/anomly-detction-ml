@@ -30,6 +30,9 @@ export interface LiveCamera {
   active_source_id?: string | null;
   health_status?: string;
   health_summary?: Record<string, unknown>;
+  detection_profile?: string;
+  site_id?: string | null;
+  owner_user_id?: string | null;
   event?: string;
   confidence?: number;
   last_update?: string;
@@ -64,6 +67,14 @@ export interface Incident {
   thumbnail_url?: string;
   description?: string;
   people_count?: number;
+  people_peak_count?: number;
+  people_unique_count?: number;
+  people_confidence?: number;
+  vehicle_count?: number;
+  vehicle_peak_count?: number;
+  vehicle_unique_count?: number;
+  vehicle_confidence?: number;
+  extra?: Record<string, unknown>;
   ack_by_id?: string;
   assigned_security?: string;
   assigned_security_id?: string;
@@ -79,6 +90,8 @@ export interface Incident {
   videoUrl?: string;
   video_public_url?: string;
   evidence_clip_url?: string;
+  pre_clip_url?: string;
+  post_clip_url?: string;
   actions?: IncidentActionRecord[];
   artifacts?: Array<{
     id?: string;
@@ -208,6 +221,9 @@ function normalizeCamera(camera: Partial<LiveCamera>): LiveCamera {
     active_source_id: camera.active_source_id || camera.source_id || null,
     health_status: camera.health_status || camera.status || 'unknown',
     health_summary: camera.health_summary || {},
+    detection_profile: camera.detection_profile || 'all',
+    site_id: camera.site_id ?? null,
+    owner_user_id: camera.owner_user_id ?? null,
     event: camera.event || 'none',
     confidence: camera.confidence ?? 0,
     last_update: camera.last_update || new Date().toISOString(),
@@ -227,11 +243,36 @@ function normalizeIncident(rawIncident: Incident): Incident {
   const assignedSecurity = rawIncident.assigned_security
     || dispatchedTo[dispatchedTo.length - 1]?.user_name
     || '';
+  const extra = rawIncident.extra && typeof rawIncident.extra === 'object' ? rawIncident.extra : {};
+
+  const positiveNumber = (value: unknown): number | undefined => {
+    const parsed = Number(value || 0);
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : undefined;
+  };
+
+  const peakPeople = positiveNumber(rawIncident.people_peak_count ?? extra.people_peak_count);
+  const uniquePeople = positiveNumber(rawIncident.people_unique_count ?? extra.people_unique_count);
+  const avgPeople = positiveNumber(rawIncident.people_count ?? extra.people_count);
+  const peopleHeadline = peakPeople ?? uniquePeople ?? avgPeople;
+
+  const peakVehicles = positiveNumber(rawIncident.vehicle_peak_count ?? extra.vehicle_peak_count);
+  const uniqueVehicles = positiveNumber(rawIncident.vehicle_unique_count ?? extra.vehicle_unique_count);
+  const avgVehicles = positiveNumber(rawIncident.vehicle_count ?? extra.vehicle_count);
+  const vehicleHeadline = uniqueVehicles ?? peakVehicles ?? avgVehicles;
 
   return {
     ...rawIncident,
     cameraId: normalizedCameraId,
     assigned_security: assignedSecurity || undefined,
+    people_count: peopleHeadline,
+    people_peak_count: peakPeople,
+    people_unique_count: uniquePeople,
+    people_confidence: positiveNumber(rawIncident.people_confidence ?? extra.people_confidence),
+    vehicle_count: vehicleHeadline,
+    vehicle_peak_count: peakVehicles,
+    vehicle_unique_count: uniqueVehicles,
+    vehicle_confidence: positiveNumber(rawIncident.vehicle_confidence ?? extra.vehicle_confidence),
+    extra,
     actions: Array.isArray(rawIncident.actions) ? rawIncident.actions : [],
     dispatched_to: dispatchedTo,
   };
@@ -273,6 +314,10 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
   const incidentsRef = useRef<Incident[]>([]);
   const alertedIncidentsRef = useRef(new Set<string>());
   const hasLoadedInitialIncidentsRef = useRef(false);
+  const offlineModeRef = useRef(false);
+  // Burst-protection: collapses multiple incidents in a short window into a
+  // single "+N more" toast so a flurry doesn't spam the operator.
+  const recentToastTimestampsRef = useRef<number[]>([]);
 
   const playAlertSound = useCallback(() => {
     if (!soundEnabled) return;
@@ -288,6 +333,7 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
   const showIncidentToast = useCallback((incident: Incident) => {
     const meta = getIncidentMeta(incident.type, {
       peopleCount: incident.people_count,
+      vehicleCount: incident.vehicle_count,
       description: incident.description,
     });
     const styles = getIncidentToneStyles(meta.tone);
@@ -306,9 +352,7 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
           <p className="text-xs text-gray-700 dark:text-gray-300 mt-0.5 truncate">
             {incident.location || 'Unknown location'}
           </p>
-          {incident.description && (
-            <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{incident.description}</p>
-          )}
+          <p className="text-xs text-gray-600 dark:text-gray-400 mt-1 line-clamp-2">{meta.summary}</p>
 
           <div className="flex justify-end mt-2">
             <button
@@ -344,8 +388,24 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
     if (shouldNotify && !exists && !['resolved', 'rejected'].includes(incident.status)) {
       if (!alertedIncidentsRef.current.has(incident.id)) {
         alertedIncidentsRef.current.add(incident.id);
-        playAlertSound();
-        showIncidentToast(incident);
+
+        // Burst-protection: if more than 2 incident toasts have fired in the
+        // last 2 seconds, suppress this one to a single rolling "+1 more"
+        // toast. Keeps the demo from drowning the operator in pop-ups.
+        const now = Date.now();
+        const recent = recentToastTimestampsRef.current.filter(
+          (timestamp) => now - timestamp < 2000,
+        );
+        if (recent.length >= 2) {
+          toast.info(`+1 more incident — ${incident.location || 'unknown location'}`, {
+            duration: 4000,
+          });
+        } else {
+          playAlertSound();
+          showIncidentToast(incident);
+        }
+        recent.push(now);
+        recentToastTimestampsRef.current = recent;
       }
       setLastIncomingIncidentId(incident.id);
     }
@@ -456,12 +516,19 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
     };
   }, [fetchIncidents, isPolling, refreshStatus]);
 
+  // Keep a ref in sync with offlineMode so the socket handler reads the
+  // freshest value without forcing the socket effect to re-subscribe on every
+  // toggle. Pre-fix, flipping offlineMode tore down + recreated the socket.
+  useEffect(() => {
+    offlineModeRef.current = offlineMode;
+  }, [offlineMode]);
+
   useEffect(() => {
     const token = getAuthToken();
     if (!token) return;
 
     const socket = io(socketBaseUrl(), {
-      transports: ['polling'],
+      transports: ['websocket', 'polling'],
       auth: { token },
     });
     socketRef.current = socket;
@@ -482,7 +549,7 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
     });
 
     socket.on('incident_update', (incident: Incident) => {
-      if (!offlineMode) {
+      if (!offlineModeRef.current) {
         processIncomingIncident(incident, true);
       }
     });
@@ -501,7 +568,9 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
       socket.disconnect();
       socketRef.current = null;
     };
-  }, [offlineMode, processIncomingIncident]);
+    // processIncomingIncident is itself stable (memoised); leaving it in the
+    // dep array is fine but offlineMode is now intentionally absent.
+  }, [processIncomingIncident]);
 
   const toggleOfflineMode = useCallback(async () => {
     const response = await apiFetch('/api/offline-mode', {
@@ -525,7 +594,12 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
     });
 
     if (response.status === 404) {
-      setIncidents((previous) => previous.filter((incident) => incident.id !== id));
+      setIncidents((previous) => {
+        const next = previous.filter((incident) => incident.id !== id);
+        incidentsRef.current = next;
+        return next;
+      });
+      toast.info('Incident no longer exists — it may have been updated by someone else.');
       return;
     }
     if (!response.ok) {
@@ -557,7 +631,12 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({}),
     });
     if (response.status === 404) {
-      setIncidents((previous) => previous.filter((incident) => incident.id !== id));
+      setIncidents((previous) => {
+        const next = previous.filter((incident) => incident.id !== id);
+        incidentsRef.current = next;
+        return next;
+      });
+      toast.info('Incident no longer exists — it may have been updated by someone else.');
       return;
     }
     if (!response.ok) {
@@ -583,7 +662,12 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ feedback_type: 'confirm' }),
     });
     if (response.status === 404) {
-      setIncidents((previous) => previous.filter((incident) => incident.id !== id));
+      setIncidents((previous) => {
+        const next = previous.filter((incident) => incident.id !== id);
+        incidentsRef.current = next;
+        return next;
+      });
+      toast.info('Incident no longer exists — it may have been updated by someone else.');
       return;
     }
     if (!response.ok) {
@@ -609,7 +693,12 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ feedback_type: 'reject' }),
     });
     if (response.status === 404) {
-      setIncidents((previous) => previous.filter((incident) => incident.id !== id));
+      setIncidents((previous) => {
+        const next = previous.filter((incident) => incident.id !== id);
+        incidentsRef.current = next;
+        return next;
+      });
+      toast.info('Incident no longer exists — it may have been updated by someone else.');
       return;
     }
     if (!response.ok) {
@@ -635,7 +724,12 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ security_id: securityId }),
     });
     if (response.status === 404) {
-      setIncidents((previous) => previous.filter((incident) => incident.id !== id));
+      setIncidents((previous) => {
+        const next = previous.filter((incident) => incident.id !== id);
+        incidentsRef.current = next;
+        return next;
+      });
+      toast.info('Incident no longer exists — it may have been updated by someone else.');
       return;
     }
     if (!response.ok) {
@@ -661,7 +755,12 @@ export function VigilRealtimeProvider({ children }: { children: ReactNode }) {
       body: JSON.stringify({ comment }),
     });
     if (response.status === 404) {
-      setIncidents((previous) => previous.filter((incident) => incident.id !== id));
+      setIncidents((previous) => {
+        const next = previous.filter((incident) => incident.id !== id);
+        incidentsRef.current = next;
+        return next;
+      });
+      toast.info('Incident no longer exists — it may have been updated by someone else.');
       return;
     }
     if (!response.ok) {
