@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 import shutil
 from pathlib import Path
 
@@ -19,28 +20,37 @@ from backend.db import (
     get_session,
 )
 
+
+def _demo_password(env_name: str, default_value: str) -> str:
+    """Resolve demo passwords from env vars so the source tree never ships
+    operational credentials. The defaults are still wired in for the
+    `demo_local` profile only — see backend/runtime_profiles.py.
+    """
+    return (os.getenv(env_name) or default_value).strip() or default_value
+
+
 DEFAULT_ACCESS_USER_FIXTURES = (
     {
         "id": "demo-admin-user",
-        "email": "admin@vigil.com",
-        "name": "Admin User",
-        "password": "admin123",
+        "email": (os.getenv("DEMO_ADMIN_EMAIL") or "admin@vigil.com").strip().lower(),
+        "name": os.getenv("DEMO_ADMIN_NAME") or "Admin User",
+        "password": _demo_password("DEMO_ADMIN_PASSWORD", "admin123"),
         "role": "admin",
         "phone": "",
     },
     {
         "id": "demo-officer-user",
-        "email": "officer@vigil.com",
-        "name": "Officer User",
-        "password": "officer123",
+        "email": (os.getenv("DEMO_OFFICER_EMAIL") or "officer@vigil.com").strip().lower(),
+        "name": os.getenv("DEMO_OFFICER_NAME") or "Officer User",
+        "password": _demo_password("DEMO_OFFICER_PASSWORD", "officer123"),
         "role": "officer",
         "phone": "",
     },
     {
         "id": "demo-security-user",
-        "email": "security@vigil.com",
-        "name": "Security User",
-        "password": "security123",
+        "email": (os.getenv("DEMO_SECURITY_EMAIL") or "security@vigil.com").strip().lower(),
+        "name": os.getenv("DEMO_SECURITY_NAME") or "Security User",
+        "password": _demo_password("DEMO_SECURITY_PASSWORD", "security123"),
         "role": "security",
         "phone": "",
     },

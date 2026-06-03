@@ -18,8 +18,7 @@ def _clear_backend_modules():
 def _clear_engine_caches():
     from backend.db import engine as engine_module
 
-    engine_module._engine_for_url.cache_clear()
-    engine_module._sessionmaker_for_url.cache_clear()
+    engine_module.dispose_engine_cache()
 
 
 def _alembic_config() -> Config:
@@ -215,7 +214,7 @@ def test_fresh_db_upgrade_creates_phase1_schema(tmp_path, monkeypatch):
     }.issubset(tables)
 
     version = cur.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-    assert version == "20260421_09"
+    assert version == "20260518_14"
     assert cur.execute("SELECT COUNT(*) FROM cameras").fetchone()[0] >= 12
     assert cur.execute("SELECT COUNT(*) FROM stream_sources").fetchone()[0] >= 12
     assert cur.execute("SELECT COUNT(*) FROM model_registry").fetchone()[0] >= 3
@@ -252,7 +251,7 @@ def test_legacy_sqlite_upgrade_backfills_phase1_entities(tmp_path, monkeypatch):
     assert incident_row[0] == "admin-user"
     assert incident_row[1] == "security-user"
     assert incident_row[2] == "SRC-CAM-042-SIMULATOR"
-    assert incident_row[3] == "MODEL-VIOLENCE-V6"
+    assert incident_row[3] == "MODEL-VIOLENCE-V11"
     assert incident_row[4] == "admin-user"
     assert incident_row[5] is not None
     assert incident_row[6] == "resolved"

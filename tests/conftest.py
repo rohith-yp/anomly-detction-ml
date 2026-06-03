@@ -24,6 +24,14 @@ def app_module(tmp_path, monkeypatch):
     monkeypatch.setenv('PROTECT_DEMO_BOOKING_CREATE', '0')
     monkeypatch.setenv('AUTH_SECRET_KEY', 'unit-test-secret-value-123')
 
+    # Login rate limiter is process-global; reset between tests so a busy
+    # test file doesn't lock out later tests that share the admin login.
+    try:
+        from backend.utils.rate_limit import reset_rate_limits
+        reset_rate_limits()
+    except Exception:
+        pass
+
     for name in [
         'backend.app',
         'backend.ai.inference',

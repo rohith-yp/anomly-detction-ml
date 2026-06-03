@@ -113,7 +113,7 @@ def test_recorded_detection_endpoint_processes_seeded_repo_video(client, admin_t
             "is_incident": True,
             "model": "test-model",
             "model_name": "test-model",
-            "model_id": "MODEL-VIOLENCE-V6",
+            "model_id": "MODEL-VIOLENCE-V11",
             "runtime": "unit-test",
             "health_state": "loaded",
             "camera_id": camera_id,

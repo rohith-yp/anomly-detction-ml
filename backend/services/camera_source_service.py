@@ -19,9 +19,14 @@ from backend.config import (
     HLS_PLAYLIST_LENGTH,
     HLS_SEGMENT_SECONDS,
     INCIDENT_EVIDENCE_CLIP_SECONDS,
+    INCIDENT_EVIDENCE_POST_SECONDS,
+    INCIDENT_EVIDENCE_PRE_SECONDS,
     INCIDENT_EVIDENCE_THUMBNAIL_AT_SECONDS,
+    LIVE_CRASH_INCIDENT_COOLDOWN_SECONDS,
     LIVE_FIRE_INCIDENT_COOLDOWN_SECONDS,
     LIVE_FIRE_INFERENCE_INTERVAL_SECONDS,
+    LIVE_INFERENCE_INTERVAL_SECONDS,
+    LIVE_VIOLENCE_INCIDENT_COOLDOWN_SECONDS,
     LIVE_RESTART_BACKOFF_MAX_SECONDS,
     LIVE_RESTART_BACKOFF_SECONDS,
     LIVE_RESTART_LIMIT,
@@ -36,7 +41,14 @@ from backend.config import (
     MEDIA_UPLOADS_DIR,
     VIOLENCE_CAMERAS,
 )
-from backend.db import Camera, Incident, IncidentArtifact, StreamSource, get_session
+from backend.db import (
+    Camera,
+    Incident,
+    IncidentArtifact,
+    OfficerCameraAccess,
+    StreamSource,
+    get_session,
+)
 from backend.db.catalog import default_camera_row, default_stream_source_row
 from backend.services.camera_manager import camera_states, get_offline_mode_state, update_camera_inference
 
@@ -91,6 +103,7 @@ class SourceRuntime:
     last_manifest_mtime: float = 0.0
     last_frame_monotonic: float = 0.0
     last_fire_check_monotonic: float = 0.0
+    last_inference_check_monotonic: float = 0.0
     start_monotonic: float = field(default_factory=time.monotonic)
     restart_attempts: int = 0
 
@@ -123,6 +136,7 @@ class CameraSourceService:
         self._lock = threading.RLock()
         self._runtimes: dict[str, SourceRuntime] = {}
         self._live_fire_blocked_until: dict[str, float] = {}
+        self._live_incident_blocked_until: dict[tuple[str, str], float] = {}
 
     def ensure_media_dirs(self) -> None:
         for path in (self.media_root, self.uploads_dir, self.live_dir, self.incidents_dir):
@@ -551,15 +565,57 @@ class CameraSourceService:
         except OperationalError:
             return
 
-    def list_cameras(self) -> list[dict]:
+    def list_cameras(self, *, user_id: str | None = None, role: str | None = None) -> list[dict]:
         self.ensure_catalog_rows()
         Session = get_session()
         try:
             with Session() as session:
                 rows = session.scalars(select(Camera).order_by(Camera.id.asc())).unique().all()
+                visible_ids = self._visible_camera_ids(session, user_id=user_id, role=role)
+                if visible_ids is not None:
+                    rows = [row for row in rows if row.id in visible_ids]
                 return [self._camera_payload(row, session=session) for row in rows]
         except OperationalError:
             return []
+
+    def visible_camera_ids(self, *, user_id: str | None, role: str | None) -> set[str] | None:
+        Session = get_session()
+        try:
+            with Session() as session:
+                return self._visible_camera_ids(session, user_id=user_id, role=role)
+        except OperationalError:
+            return None
+
+    def _visible_camera_ids(
+        self,
+        session,
+        *,
+        user_id: str | None,
+        role: str | None,
+    ) -> set[str] | None:
+        normalized_role = str(role or "").strip().lower()
+        if not normalized_role or normalized_role == "admin":
+            return None  # Admin / unscoped sees all cameras.
+        if not user_id:
+            return None
+
+        # Cameras the user owns or has explicit access to.
+        owned = set(
+            session.scalars(select(Camera.id).where(Camera.owner_user_id == user_id)).all()
+        )
+        granted = set(
+            session.scalars(
+                select(OfficerCameraAccess.camera_id).where(OfficerCameraAccess.user_id == user_id)
+            ).all()
+        )
+        scoped = owned | granted
+
+        if scoped:
+            return scoped
+
+        # No explicit grants yet: fall back to all so existing single-tenant
+        # installs keep working until the admin assigns cameras.
+        return None
 
     def get_camera(self, camera_id: str) -> dict | None:
         Session = get_session()
@@ -601,6 +657,9 @@ class CameraSourceService:
         location: str | None = None,
         enabled: bool | None = None,
         active_source_id: str | None = None,
+        detection_profile: str | None = None,
+        site_id: str | None = None,
+        owner_user_id: str | None = None,
     ) -> dict:
         Session = get_session()
         with Session() as session:
@@ -614,6 +673,17 @@ class CameraSourceService:
                 camera.location = location
             if enabled is not None:
                 camera.enabled = enabled
+            if detection_profile is not None:
+                normalized = str(detection_profile or "").strip().lower()
+                from backend.db import CAMERA_DETECTION_PROFILES
+
+                if normalized not in CAMERA_DETECTION_PROFILES:
+                    raise ValueError(f"detection_profile must be one of {sorted(CAMERA_DETECTION_PROFILES)}")
+                camera.detection_profile = normalized
+            if site_id is not None:
+                camera.site_id = site_id or None
+            if owner_user_id is not None:
+                camera.owner_user_id = owner_user_id or None
             if active_source_id is not None:
                 source = session.get(StreamSource, active_source_id)
                 if not source or source.camera_id != camera_id:
@@ -635,6 +705,20 @@ class CameraSourceService:
             camera = session.get(Camera, camera_id)
             if not camera:
                 return False
+
+            # FK rows that point at this camera: clear them out so the parent
+            # delete doesn't blow up on integrity constraints.
+            session.query(OfficerCameraAccess).filter(
+                OfficerCameraAccess.camera_id == camera_id
+            ).delete(synchronize_session=False)
+
+            incidents = session.scalars(
+                select(Incident).where(Incident.camera_id == camera_id)
+            ).all()
+            for incident in incidents:
+                # Incident -> dispatches/actions/artifacts cascade via relationship.
+                session.delete(incident)
+
             session.delete(camera)
             session.commit()
 
@@ -779,6 +863,13 @@ class CameraSourceService:
             if not row:
                 return False
             camera_id = row.camera_id
+
+            # Incident.source_id FKs the source row. It's nullable, so detach
+            # historical incidents instead of failing on FK violation.
+            session.query(Incident).filter(Incident.source_id == source_id).update(
+                {Incident.source_id: None}, synchronize_session=False
+            )
+
             session.delete(row)
             camera = session.get(Camera, camera_id)
             if camera and camera.active_source_id == source_id:
@@ -839,9 +930,9 @@ class CameraSourceService:
             self.stop_source(source_id, silent=True)
         return source
 
-    def live_status(self) -> dict:
+    def live_status(self, *, user_id: str | None = None, role: str | None = None) -> dict:
         payload = []
-        for camera in self.list_cameras():
+        for camera in self.list_cameras(user_id=user_id, role=role):
             payload.append(
                 {
                     "camera_id": camera["id"],
@@ -923,43 +1014,95 @@ class CameraSourceService:
         source_id: str | None,
         video_path: str | None,
     ) -> list[dict]:
-        manifest_path: Path | None = None
         source = self.get_source(source_id) if source_id else None
+        manifest_path: Path | None = None
         if source and source.get("hls_manifest_path"):
             manifest_path = self.media_root / str(source["hls_manifest_path"]).lstrip("/\\")
 
         input_path = self._resolve_input_media(video_path or "")
         evidence_dir = _ensure_dir(self.incidents_dir / incident_id)
-        clip_path = evidence_dir / "clip.mp4"
+        pre_path = evidence_dir / "pre.mp4"
+        post_path = evidence_dir / "post.mp4"
+        combined_path = evidence_dir / "clip.mp4"
         thumb_path = evidence_dir / "thumbnail.jpg"
 
-        if manifest_path and manifest_path.exists():
-            self._capture_clip(manifest_path, clip_path)
-        elif input_path and input_path.exists():
-            self._capture_clip(input_path, clip_path)
+        captured_kinds: list[str] = []
 
-        if clip_path.exists():
-            self._capture_thumbnail(clip_path, thumb_path)
+        # Live HLS path: build pre.mp4 from already-on-disk segments,
+        # then record post.mp4 forward from now via FFmpeg.
+        if manifest_path and manifest_path.exists():
+            if self._capture_pre_clip_from_segments(manifest_path, pre_path, INCIDENT_EVIDENCE_PRE_SECONDS):
+                captured_kinds.append("pre")
+            if self._capture_post_clip_from_manifest(manifest_path, post_path, INCIDENT_EVIDENCE_POST_SECONDS):
+                captured_kinds.append("post")
+        elif input_path and input_path.exists():
+            # Recorded path: use video duration for the moment, then aftermath if available.
+            self._capture_pre_clip_from_file(input_path, pre_path, INCIDENT_EVIDENCE_PRE_SECONDS)
+            if pre_path.exists():
+                captured_kinds.append("pre")
+            self._capture_post_clip_from_file(
+                input_path,
+                post_path,
+                pre_seconds=INCIDENT_EVIDENCE_PRE_SECONDS,
+                post_seconds=INCIDENT_EVIDENCE_POST_SECONDS,
+            )
+            if post_path.exists():
+                captured_kinds.append("post")
+
+        # Build the combined clip used by the existing single-player UI.
+        if pre_path.exists() and post_path.exists():
+            self._concat_clips([pre_path, post_path], combined_path)
+        elif post_path.exists():
+            shutil.copyfile(post_path, combined_path)
+        elif pre_path.exists():
+            shutil.copyfile(pre_path, combined_path)
+        elif input_path and input_path.exists():
+            self._capture_clip(input_path, combined_path)
+
+        if combined_path.exists():
+            self._capture_thumbnail(combined_path, thumb_path)
 
         artifacts: list[dict] = []
-        if clip_path.exists():
-            artifacts.append(
-                {
-                    "artifact_kind": "clip",
-                    "storage_path": _safe_relative(clip_path, self.media_root),
-                    "mime_type": "video/mp4",
-                    "details": {"origin": "phase3-evidence"},
-                }
-            )
+        if pre_path.exists():
+            artifacts.append({
+                "artifact_kind": "pre_clip",
+                "storage_path": _safe_relative(pre_path, self.media_root),
+                "mime_type": "video/mp4",
+                "details": {
+                    "origin": "phase10-evidence",
+                    "window": "pre",
+                    "seconds": INCIDENT_EVIDENCE_PRE_SECONDS,
+                },
+            })
+        if post_path.exists():
+            artifacts.append({
+                "artifact_kind": "post_clip",
+                "storage_path": _safe_relative(post_path, self.media_root),
+                "mime_type": "video/mp4",
+                "details": {
+                    "origin": "phase10-evidence",
+                    "window": "post",
+                    "seconds": INCIDENT_EVIDENCE_POST_SECONDS,
+                },
+            })
+        if combined_path.exists():
+            artifacts.append({
+                "artifact_kind": "clip",
+                "storage_path": _safe_relative(combined_path, self.media_root),
+                "mime_type": "video/mp4",
+                "details": {
+                    "origin": "phase10-evidence",
+                    "window": "combined",
+                    "captured": captured_kinds,
+                },
+            })
         if thumb_path.exists():
-            artifacts.append(
-                {
-                    "artifact_kind": "thumbnail",
-                    "storage_path": _safe_relative(thumb_path, self.media_root),
-                    "mime_type": "image/jpeg",
-                    "details": {"origin": "phase3-evidence"},
-                }
-            )
+            artifacts.append({
+                "artifact_kind": "thumbnail",
+                "storage_path": _safe_relative(thumb_path, self.media_root),
+                "mime_type": "image/jpeg",
+                "details": {"origin": "phase10-evidence"},
+            })
 
         if not artifacts:
             return []
@@ -987,8 +1130,8 @@ class CameraSourceService:
                     )
                 )
             incident = session.get(Incident, incident_id)
-            if incident and clip_path.exists() and not incident.video_url:
-                incident.video_url = artifacts[0]["storage_path"]
+            if incident and combined_path.exists() and not incident.video_url:
+                incident.video_url = _safe_relative(combined_path, self.media_root)
             session.commit()
 
         return [
@@ -1423,6 +1566,9 @@ class CameraSourceService:
             last_exit_code=process.returncode if process else None,
         )
         self._live_fire_blocked_until.pop(runtime.source_id, None)
+        for key in list(self._live_incident_blocked_until.keys()):
+            if key[0] == runtime.source_id:
+                self._live_incident_blocked_until.pop(key, None)
         self._runtimes.pop(runtime.source_id, None)
 
     @staticmethod
@@ -1449,6 +1595,128 @@ class CameraSourceService:
         if runtime.manifest_path.exists():
             return runtime.manifest_path
         return None
+
+    def _run_live_detection_loop(self, runtime: SourceRuntime) -> None:
+        """Periodically run violence/crash/fire inference on the latest HLS segment."""
+        if get_offline_mode_state():
+            return
+        registry = self._model_registry_service()
+        if registry is None:
+            return
+
+        now_mono = time.monotonic()
+        if (
+            runtime.last_inference_check_monotonic
+            and (now_mono - runtime.last_inference_check_monotonic) < LIVE_INFERENCE_INTERVAL_SECONDS
+        ):
+            return
+
+        target = self._latest_segment_path(runtime)
+        if target is None:
+            return
+        runtime.last_inference_check_monotonic = now_mono
+
+        try:
+            result = registry.run_camera_inference(str(target), camera_id=runtime.camera_id)
+        except Exception:
+            return
+
+        event = (result.get("event") or "none").strip().lower()
+        if event in {"car_crash", "traffic"}:
+            event = "crash"
+        is_incident = bool(result.get("is_incident"))
+
+        update_camera_inference(
+            runtime.camera_id,
+            {
+                "camera_id": runtime.camera_id,
+                "status": "incident" if is_incident else "online",
+                "event": event if is_incident and event in {"violence", "crash", "fire"} else "none",
+                "confidence": float(result.get("confidence") or 0.0) if is_incident else 0.0,
+                "model": result.get("model") or result.get("model_id") or event,
+                "model_id": result.get("model_id"),
+                "task": result.get("task"),
+                "latency_ms": int(result.get("latency_ms") or 0),
+                "last_update": time.time(),
+            },
+        )
+        self._push_camera_runtime_state(runtime.camera_id)
+
+        if not is_incident:
+            return
+
+        incident_candidates = result.get("incident_candidates") or []
+        if not incident_candidates and event in {"violence", "crash", "fire"}:
+            incident_candidates = [{
+                "task": event,
+                "event": event,
+                "confidence": result.get("confidence"),
+                "model_id": result.get("model_id"),
+                "model_name": result.get("model"),
+                "runtime": result.get("runtime"),
+                "is_incident": True,
+            }]
+
+        for candidate in incident_candidates:
+            task = (candidate.get("task") or candidate.get("event") or "").strip().lower()
+            if task in {"car_crash", "traffic"}:
+                task = "crash"
+            if task not in {"violence", "crash", "fire"}:
+                continue
+
+            block_key = (runtime.source_id, task)
+            now_ts = time.time()
+            if now_ts < self._live_incident_blocked_until.get(block_key, 0.0):
+                continue
+
+            extra: dict[str, Any] = {
+                "origin": "live_source",
+                "source_kind": runtime.kind,
+                "task": task,
+                "model_id": candidate.get("model_id"),
+                "runtime": candidate.get("runtime"),
+            }
+            if task == "violence":
+                people_peak = int(result.get("people_peak_count") or 0)
+                people_unique = int(result.get("people_unique_count") or 0)
+                people_avg = int(result.get("people_count") or 0)
+                people_count = people_peak or people_unique or people_avg
+                if people_count:
+                    extra["people_count"] = people_count
+                    extra["people_peak_count"] = people_peak or people_count
+                    extra["people_unique_count"] = people_unique or 0
+            elif task == "crash":
+                vehicle_unique = int(result.get("vehicle_unique_count") or 0)
+                vehicle_peak = int(result.get("vehicle_peak_count") or 0)
+                vehicle_avg = int(result.get("vehicle_count") or 0)
+                vehicle_count = vehicle_unique or vehicle_peak or vehicle_avg
+                if vehicle_count:
+                    extra["vehicle_count"] = vehicle_count
+                    extra["vehicle_peak_count"] = vehicle_peak or vehicle_count
+                    extra["vehicle_unique_count"] = vehicle_unique or 0
+
+            try:
+                from backend.services.incident_storage import add_incident
+
+                add_incident(
+                    camera_id=runtime.camera_id,
+                    event_type=task,
+                    confidence=float(candidate.get("confidence") or 0.0),
+                    video_path=_safe_relative(target, self.media_root),
+                    model=candidate.get("model_name") or candidate.get("model") or task,
+                    extra=extra,
+                    source_id=runtime.source_id,
+                    create_evidence=True,
+                )
+            except Exception:
+                continue
+
+            cooldown_seconds = {
+                "violence": LIVE_VIOLENCE_INCIDENT_COOLDOWN_SECONDS,
+                "crash": LIVE_CRASH_INCIDENT_COOLDOWN_SECONDS,
+                "fire": LIVE_FIRE_INCIDENT_COOLDOWN_SECONDS,
+            }.get(task, 30)
+            self._live_incident_blocked_until[block_key] = now_ts + cooldown_seconds
 
     def _run_live_fire_detection(self, runtime: SourceRuntime) -> None:
         if get_offline_mode_state():
@@ -1565,7 +1833,7 @@ class CameraSourceService:
                 return
 
             if runtime.last_frame_monotonic:
-                self._run_live_fire_detection(runtime)
+                self._run_live_detection_loop(runtime)
 
             if runtime.stop_event.wait(1.0):
                 return
@@ -1791,6 +2059,220 @@ class CameraSourceService:
             check=False,
             timeout=60,
         )
+
+    def _capture_pre_clip_from_segments(self, manifest_path: Path, output_path: Path, pre_seconds: int) -> bool:
+        """Concatenate the most recent HLS segments to produce ``pre.mp4``."""
+        if pre_seconds <= 0:
+            return False
+        try:
+            segment_dir = manifest_path.parent
+            segments = sorted(
+                segment_dir.glob("segment_*.ts"),
+                key=lambda path: path.stat().st_mtime,
+            )
+        except OSError:
+            return False
+        if not segments:
+            return False
+
+        segment_seconds = max(1, int(HLS_SEGMENT_SECONDS))
+        needed_segments = max(1, (pre_seconds + segment_seconds - 1) // segment_seconds)
+        recent_segments = segments[-needed_segments:]
+        if not recent_segments:
+            return False
+
+        concat_list = manifest_path.parent / f"_concat_{uuid.uuid4().hex[:8]}.txt"
+        try:
+            concat_list.write_text(
+                "\n".join(f"file '{segment.resolve()}'" for segment in recent_segments),
+                encoding="utf-8",
+            )
+            if output_path.exists():
+                output_path.unlink()
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(concat_list.resolve()),
+                    "-t",
+                    str(int(pre_seconds)),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-an",
+                    str(output_path.resolve()),
+                ],
+                check=False,
+                timeout=60,
+            )
+        finally:
+            try:
+                concat_list.unlink(missing_ok=True)
+            except OSError:
+                pass
+        return output_path.exists()
+
+    def _capture_post_clip_from_manifest(self, manifest_path: Path, output_path: Path, post_seconds: int) -> bool:
+        """Record ``post_seconds`` of the live source forward from now."""
+        if post_seconds <= 0:
+            return False
+
+        # Best-effort: read the manifest as-is; FFmpeg will follow the playlist
+        # and record forward. This blocks for up to post_seconds seconds.
+        if output_path.exists():
+            output_path.unlink()
+        timeout = post_seconds + 30
+        completed = subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-live_start_index",
+                "-1",
+                "-i",
+                str(manifest_path.resolve()),
+                "-t",
+                str(int(post_seconds)),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-pix_fmt",
+                "yuv420p",
+                "-an",
+                str(output_path.resolve()),
+            ],
+            check=False,
+            timeout=timeout,
+        )
+        return output_path.exists() and completed.returncode == 0
+
+    def _capture_pre_clip_from_file(self, input_path: Path, output_path: Path, pre_seconds: int) -> None:
+        if pre_seconds <= 0:
+            return
+        if output_path.exists():
+            output_path.unlink()
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-i",
+                str(input_path.resolve()),
+                "-t",
+                str(int(pre_seconds)),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-pix_fmt",
+                "yuv420p",
+                "-an",
+                str(output_path.resolve()),
+            ],
+            check=False,
+            timeout=60,
+        )
+
+    def _capture_post_clip_from_file(
+        self,
+        input_path: Path,
+        output_path: Path,
+        *,
+        pre_seconds: int,
+        post_seconds: int,
+    ) -> None:
+        if post_seconds <= 0:
+            return
+        if output_path.exists():
+            output_path.unlink()
+        subprocess.run(
+            [
+                "ffmpeg",
+                "-hide_banner",
+                "-loglevel",
+                "error",
+                "-y",
+                "-ss",
+                str(max(0, int(pre_seconds))),
+                "-i",
+                str(input_path.resolve()),
+                "-t",
+                str(int(post_seconds)),
+                "-c:v",
+                "libx264",
+                "-preset",
+                "veryfast",
+                "-pix_fmt",
+                "yuv420p",
+                "-an",
+                str(output_path.resolve()),
+            ],
+            check=False,
+            timeout=90,
+        )
+
+    def _concat_clips(self, parts: list[Path], output_path: Path) -> None:
+        existing = [part for part in parts if part.exists()]
+        if not existing:
+            return
+        if output_path.exists():
+            output_path.unlink()
+        if len(existing) == 1:
+            shutil.copyfile(existing[0], output_path)
+            return
+
+        concat_list = output_path.parent / f"_concat_{uuid.uuid4().hex[:8]}.txt"
+        try:
+            concat_list.write_text(
+                "\n".join(f"file '{part.resolve()}'" for part in existing),
+                encoding="utf-8",
+            )
+            subprocess.run(
+                [
+                    "ffmpeg",
+                    "-hide_banner",
+                    "-loglevel",
+                    "error",
+                    "-y",
+                    "-f",
+                    "concat",
+                    "-safe",
+                    "0",
+                    "-i",
+                    str(concat_list.resolve()),
+                    "-c:v",
+                    "libx264",
+                    "-preset",
+                    "veryfast",
+                    "-pix_fmt",
+                    "yuv420p",
+                    "-an",
+                    str(output_path.resolve()),
+                ],
+                check=False,
+                timeout=120,
+            )
+        finally:
+            try:
+                concat_list.unlink(missing_ok=True)
+            except OSError:
+                pass
 
     def _capture_thumbnail(self, input_path: Path, output_path: Path) -> None:
         if output_path.exists():

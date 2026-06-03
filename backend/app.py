@@ -1,6 +1,5 @@
 from __future__ import annotations
 
-import logging
 import os
 import time
 import uuid
@@ -29,7 +28,7 @@ from backend.api.report_routes import report_bp
 from backend.api.socket_events import register_socket_events
 from backend.api.stream_routes import stream_bp
 from backend.api.system_routes import system_bp
-from backend.config import ACCIDENT_THRESHOLD, DEFAULT_CAMERAS, MEDIA_ROOT, VIOLENCE_THRESHOLD
+from backend.config import DEFAULT_CAMERAS, MEDIA_ROOT
 from backend.db import Base, get_engine
 from backend.runtime_profiles import resolve_runtime_profile
 from backend.runtime_security import (
@@ -220,6 +219,36 @@ elif SEED_DEMO_USERS:
     logger.warning("SEED_DEMO_USERS is ignored outside demo_local mode.")
 
 
+def _warn_if_no_admin_in_customer_local() -> None:
+    """Catch the most embarrassing first-login footgun in production mode.
+
+    `customer_local` does NOT seed demo users, so a clean DB has zero admin
+    accounts. The login screen then returns a generic "invalid credentials"
+    error which looks like a broken deploy. Surface a loud warning at boot
+    so the operator knows to run `scripts/user_admin.py create`.
+    """
+    if RUNTIME_MODE != "customer_local" or FAST_BOOT or _bool_env("UNIT_TEST", False):
+        return
+    try:
+        from sqlalchemy import func, select
+        from backend.db import User, get_session
+        Session = get_session()
+        with Session() as session:
+            admin_count = session.scalar(
+                select(func.count()).select_from(User).where(User.role == "admin")
+            )
+        if not admin_count:
+            logger.warning(
+                "customer_local has zero admin users — first login will fail. "
+                "Run `python -m scripts.user_admin create` to provision one."
+            )
+    except Exception as exc:
+        logger.debug("Admin-user precheck skipped: %s", exc)
+
+
+_warn_if_no_admin_in_customer_local()
+
+
 if not FAST_BOOT:
     from backend.ai.inference import run_inference
     from backend.services.incident_service import process_video
@@ -235,17 +264,6 @@ else:
 
     def process_video(camera_id: str, video_path: str, **kwargs):
         return run_inference(video_path, camera_id=camera_id)
-
-
-def retrain_model(training_data_path=None):
-    del training_data_path
-    try:
-        from backend.ai.retrainer import retrain_pipeline
-
-        return retrain_pipeline()
-    except Exception as exc:
-        logger.exception("retrain_error: %s", exc)
-        return {"status": "error", "message": str(exc)}
 
 
 camera_service = CameraSourceService(
@@ -289,7 +307,6 @@ app.extensions["vigil"] = {
     "model_registry_service": model_registry_service,
     "process_video": process_video,
     "run_inference": run_inference,
-    "retrain_model": retrain_model,
     "metrics_registry": _METRICS_REGISTRY,
     "socketio": socketio,
     "simulator": None,

@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import contextlib
 import importlib
 import io
 import json
 import os
+import shutil
 from dataclasses import dataclass
 from pathlib import Path
 import subprocess
@@ -323,5 +325,22 @@ def write_json_report(path: Path, payload: dict[str, Any]) -> Path:
     return path
 
 
-def managed_temp_dir(prefix: str) -> tempfile.TemporaryDirectory[str]:
-    return tempfile.TemporaryDirectory(prefix=prefix)
+@contextlib.contextmanager
+def managed_temp_dir(prefix: str):
+    """Tempdir context that disposes SQLAlchemy engines and tolerates Windows
+    file-locking quirks so SQLite WAL files don't crash teardown.
+    """
+    tmp = tempfile.mkdtemp(prefix=prefix)
+    try:
+        yield tmp
+    finally:
+        try:
+            from backend.db.engine import dispose_engine_cache
+
+            dispose_engine_cache()
+        except Exception:
+            pass
+        try:
+            shutil.rmtree(tmp, ignore_errors=True)
+        except Exception:
+            pass

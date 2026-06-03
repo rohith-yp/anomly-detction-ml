@@ -116,7 +116,7 @@ class CameraSimulator:
                         state_to_emit = global_camera_states.get(camera_id)
                         if state_to_emit:
                             emit_camera_update(state_to_emit)
-                    except Exception as e:
+                    except Exception:
                         pass
 
 
@@ -191,10 +191,31 @@ class CameraSimulator:
                 "runtime": candidate.get("runtime"),
             }
             if event == "violence":
-                people = int(result.get("people_count", 0) or 0)
+                people = int(
+                    result.get("people_peak_count")
+                    or result.get("people_unique_count")
+                    or result.get("people_count")
+                    or 0
+                )
                 if people:
                     extra["people_count"] = people
-                    extra["label"] = f"Violence incident involving {people} people"
+                    extra["people_peak_count"] = int(result.get("people_peak_count") or people)
+                    extra["people_unique_count"] = int(result.get("people_unique_count") or 0)
+                    person_word = "person" if people == 1 else "people"
+                    extra["label"] = f"Violence incident involving {people} {person_word}"
+            elif event == "crash":
+                vehicles = int(
+                    result.get("vehicle_unique_count")
+                    or result.get("vehicle_peak_count")
+                    or result.get("vehicle_count")
+                    or 0
+                )
+                if vehicles:
+                    extra["vehicle_count"] = vehicles
+                    extra["vehicle_peak_count"] = int(result.get("vehicle_peak_count") or vehicles)
+                    extra["vehicle_unique_count"] = int(result.get("vehicle_unique_count") or 0)
+                    vehicle_word = "vehicle" if vehicles == 1 else "vehicles"
+                    extra["label"] = f"Crash incident involving {vehicles} {vehicle_word}"
 
             add_incident(
                 camera_id=camera_id,
@@ -220,25 +241,6 @@ class CameraSimulator:
                 "fire_cooldown_s": self.event_cooldowns["fire"],
                 "cameras_monitored": len(self.camera_ids),
             }
-
-    def clear_processed_video(self, video_path: str, camera_id: str | None = None):
-        with self.lock:
-            self.processed_incident_keys = {
-                item for item in self.processed_incident_keys if item[0] != video_path
-            }
-            if camera_id:
-                future_block = time.time() + self.event_cooldowns["violence"]
-                for event in self.blocked_until:
-                    self.blocked_until[event][camera_id] = future_block
-
-    def clear_all_processed_videos(self):
-        with self.lock:
-            self.processed_incident_keys.clear()
-            future_block = time.time() + self.event_cooldowns["violence"]
-            for cid in self.camera_ids:
-                for event in self.blocked_until:
-                    self.blocked_until[event][cid] = future_block
-                self.last_video_rotation[cid] = 0.0
 
 
 _simulator: Optional[CameraSimulator] = None

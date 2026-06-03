@@ -7,7 +7,7 @@ import random
 import threading
 import copy
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict
 
 from backend.config import CRASH_CAMERAS, VIOLENCE_CAMERAS
 

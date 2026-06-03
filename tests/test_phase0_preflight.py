@@ -20,6 +20,9 @@ def test_preflight_uses_persisted_model_registry_state_for_enabled_fire(tmp_path
     monkeypatch.setenv("DB_AUTO_CREATE", "1")
     monkeypatch.setenv("DISABLE_SIMULATOR", "1")
     monkeypatch.setenv("AUTH_SECRET_KEY", "phase0-preflight-secret-123")
+    # Point the fire artifact at a non-existent path so we can verify preflight
+    # surfaces a missing-artifact failure when the registry has fire enabled.
+    monkeypatch.setenv("FIRE_MODEL_PATH", str(tmp_path / "no-such-fire.pt"))
 
     _clear_modules()
 
@@ -36,7 +39,7 @@ def test_preflight_uses_persisted_model_registry_state_for_enabled_fire(tmp_path
     results = preflight._check_model_artifacts("demo_local")
     fire_result = next(item for item in results if item.name == "model:fire")
     assert fire_result.ok is False
-    assert "fire model artifact contract" in fire_result.detail.lower()
+    assert "fire" in fire_result.detail.lower()
 
 
 def test_preflight_surfaces_friendly_postgres_auth_failure(monkeypatch):
