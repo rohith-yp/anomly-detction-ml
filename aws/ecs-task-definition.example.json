@@ -1,0 +1,104 @@
+{
+  "family": "vigil",
+  "networkMode": "awsvpc",
+  "requiresCompatibilities": ["FARGATE"],
+  "cpu": "2048",
+  "memory": "8192",
+  "executionRoleArn": "arn:aws:iam::123456789012:role/ecsTaskExecutionRole",
+  "taskRoleArn": "arn:aws:iam::123456789012:role/vigilTaskRole",
+  "runtimePlatform": {
+    "operatingSystemFamily": "LINUX",
+    "cpuArchitecture": "X86_64"
+  },
+  "volumes": [
+    {
+      "name": "vigil-media",
+      "efsVolumeConfiguration": {
+        "fileSystemId": "fs-0123456789abcdef0",
+        "transitEncryption": "ENABLED",
+        "authorizationConfig": {
+          "accessPointId": "fsap-0123456789abcdef0",
+          "iam": "ENABLED"
+        }
+      }
+    }
+  ],
+  "containerDefinitions": [
+    {
+      "name": "backend",
+      "image": "123456789012.dkr.ecr.us-east-1.amazonaws.com/vigil-backend:latest",
+      "essential": true,
+      "portMappings": [
+        { "containerPort": 5000, "protocol": "tcp", "appProtocol": "http" }
+      ],
+      "environment": [
+        { "name": "VIGIL_MODE", "value": "customer_local" },
+        { "name": "MAX_UPLOAD_MB", "value": "200" },
+        { "name": "AUTH_TOKEN_TTL_SECONDS", "value": "28800" },
+        { "name": "DB_STATEMENT_TIMEOUT_MS", "value": "30000" },
+        { "name": "VIGIL_MEDIA_ROOT", "value": "/app/backend/media" },
+        { "name": "VIGIL_REPORTS_ROOT", "value": "/app/backend/media/reports" },
+        { "name": "ENABLE_FIRE_MODEL", "value": "1" },
+        { "name": "LIVE_INFERENCE_INTERVAL_SECONDS", "value": "4" },
+        { "name": "CORS_ALLOWED_ORIGINS", "value": "https://app.vigil.example.com" }
+      ],
+      "secrets": [
+        {
+          "name": "DATABASE_URL",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:123456789012:secret:vigil/database_url"
+        },
+        {
+          "name": "AUTH_SECRET_KEY",
+          "valueFrom": "arn:aws:secretsmanager:us-east-1:123456789012:secret:vigil/auth_secret_key"
+        }
+      ],
+      "mountPoints": [
+        { "sourceVolume": "vigil-media", "containerPath": "/app/backend/media", "readOnly": false }
+      ],
+      "healthCheck": {
+        "command": ["CMD-SHELL", "curl -fsS http://127.0.0.1:5000/api/health || exit 1"],
+        "interval": 30,
+        "timeout": 5,
+        "retries": 3,
+        "startPeriod": 60
+      },
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/vigil-backend",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "backend",
+          "awslogs-create-group": "true"
+        }
+      },
+      "stopTimeout": 30,
+      "ulimits": [
+        { "name": "nofile", "softLimit": 65536, "hardLimit": 65536 }
+      ]
+    },
+    {
+      "name": "frontend",
+      "image": "123456789012.dkr.ecr.us-east-1.amazonaws.com/vigil-frontend:latest",
+      "essential": false,
+      "portMappings": [
+        { "containerPort": 80, "protocol": "tcp", "appProtocol": "http" }
+      ],
+      "environment": [
+        { "name": "BACKEND_HOST", "value": "127.0.0.1" },
+        { "name": "BACKEND_PORT", "value": "5000" }
+      ],
+      "dependsOn": [
+        { "containerName": "backend", "condition": "HEALTHY" }
+      ],
+      "logConfiguration": {
+        "logDriver": "awslogs",
+        "options": {
+          "awslogs-group": "/ecs/vigil-frontend",
+          "awslogs-region": "us-east-1",
+          "awslogs-stream-prefix": "frontend",
+          "awslogs-create-group": "true"
+        }
+      }
+    }
+  ]
+}

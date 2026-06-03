@@ -3,7 +3,6 @@ certifi==2025.11.12
 charset-normalizer==3.4.4
 click==8.3.1
 colorama==0.4.6
-eventlet==0.33.3
 filelock==3.20.1
 Flask==3.1.2
 flask-cors==6.0.2
@@ -24,9 +23,8 @@ pillow==11.0.0
 requests==2.32.5
 sympy==1.14.0
 decord==0.6.0
-torch
-torchaudio
-torchvision
+torch==2.3.1
+torchvision==0.18.1
 typing_extensions==4.15.0
 ultralytics==8.1.0
 urllib3==2.6.2
@@ -36,3 +34,4 @@ alembic==1.13.1
 psycopg[binary]==3.1.18
 pytest==8.3.4
 prometheus-client==0.20.0
+psutil==7.0.0

@@ -1,0 +1,43 @@
+**/__pycache__/
+**/*.pyc
+**/*.pyo
+**/.pytest_cache/
+**/.mypy_cache/
+**/.ruff_cache/
+**/node_modules/
+**/dist/
+**/build/
+**/.venv/
+**/venv/
+**/env/
+**/.DS_Store
+**/.idea/
+**/.vscode/
+
+# Local runtime + ephemera
+runtime/*.db
+runtime/*.db-shm
+runtime/*.db-wal
+backend/media/live/
+backend/media/uploads/
+backend/media/incidents/
+backend/__pycache__/
+
+# Tests / dev / git
+tests/
+.git/
+.gitignore
+.dockerignore
+*.md
+
+# Frontend dev artifacts
+frontend/.env.local
+frontend/dist/
+frontend/coverage/
+frontend/test-results/
+frontend/playwright-report/
+
+# Editor / OS noise
+**/Thumbs.db
+**/*.swp
+**/*.log
