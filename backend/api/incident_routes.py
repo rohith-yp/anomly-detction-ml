@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from flask import Blueprint, jsonify, request
 
-from backend.api.common import ValidationError, get_int, get_string, require_json_object, raise_api_error
+from backend.api.common import ValidationError, get_string, require_json_object, raise_api_error
 from backend.api.logging_context import bind_log_context
 from backend.api.security import current_user_id, require_auth, require_role
 from backend.api.state import camera_service, report_service, socketio_instance

@@ -189,6 +189,9 @@ def test_upload_processing_creates_incident_evidence(client, admin_token, app_mo
             "model": "unit-test-model",
             "timestamp": time.time(),
             "latency_ms": 12,
+            "people_count": 4,
+            "people_peak_count": 5,
+            "people_confidence": 0.87,
         },
     )
 
@@ -208,6 +211,11 @@ def test_upload_processing_creates_incident_evidence(client, admin_token, app_mo
     payload = response.get_json()
     incident = payload["incident"]
     assert incident
+    # Peak is now the headline (per the audit fix; avg under-counts).
+    assert incident["people_count"] == 5
+    assert incident["people_peak_count"] == 5
+    assert incident["people_confidence"] == 0.87
+    assert "5 people" in incident["description"]
     assert incident["evidence_clip_url"]
     assert incident["thumbnail_url"]
 

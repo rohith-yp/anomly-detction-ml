@@ -3,9 +3,18 @@ from __future__ import annotations
 from flask import Blueprint, Response, current_app, jsonify
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
-from backend.api.common import get_bool, require_json_object
+from backend.api.common import get_bool, raise_api_error, require_json_object
 from backend.api.security import require_auth, require_role
-from backend.api.state import camera_service, flag, health_service, metrics_registry, runtime_mode, simulator
+from backend.api.state import (
+    camera_service,
+    flag,
+    health_service,
+    metrics_registry,
+    project_root,
+    runtime_mode,
+    simulator,
+    socketio_instance,
+)
 from backend.services.camera_manager import camera_states, get_offline_mode_state, set_offline_mode_state
 
 system_bp = Blueprint("system_api", __name__)
@@ -90,3 +99,47 @@ def toggle_offline_mode():
 @require_role("admin")
 def get_feedback_logs():
     return jsonify(health_service().list_feedback())
+
+
+@system_bp.route("/api/demo/reset", methods=["POST"])
+@require_role("admin")
+def reset_demo():
+    """Wipe transient demo state so a rehearsal can restart from zero.
+
+    Clears incidents, dispatches, actions, artifacts, demo bookings and the
+    smoothing window. Demo users are re-seeded so the standard
+    admin/officer/security accounts are guaranteed present. Media + reports
+    are kept by default so on-disk evidence from prior runs is not destroyed
+    unintentionally — operators can opt in via the request body flags.
+
+    Available only in demo_local runtime mode to keep production safe.
+    """
+    if runtime_mode() != "demo_local":
+        raise_api_error(
+            403,
+            "demo_reset_not_allowed",
+            "Demo reset is only available in demo_local runtime mode.",
+        )
+
+    data = require_json_object(required=False)
+    include_media = bool(get_bool(data, "include_media", default=False))
+    include_reports = bool(get_bool(data, "include_reports", default=False))
+
+    from backend.services.demo_seed_service import reset_demo_state
+    from backend.utils.smoothing import reset_smoothing
+
+    summary = reset_demo_state(
+        project_root=project_root(),
+        include_media=include_media,
+        include_reports=include_reports,
+    )
+    reset_smoothing()
+
+    # Tell connected clients to drop their incident list so the dashboard
+    # visibly clears the moment the reset returns.
+    try:
+        socketio_instance().emit("incidents_cleared", {"by": "demo_reset"})
+    except Exception:  # pragma: no cover - socketio optional in unit tests
+        pass
+
+    return jsonify({"success": True, "summary": summary})

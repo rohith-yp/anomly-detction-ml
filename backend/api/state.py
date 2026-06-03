@@ -56,10 +56,6 @@ def process_video_fn():
     return vigil_state()["process_video"]
 
 
-def retrain_model_fn():
-    return vigil_state()["retrain_model"]
-
-
 def simulator():
     return vigil_state().get("simulator")
 

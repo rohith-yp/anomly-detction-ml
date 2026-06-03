@@ -9,6 +9,7 @@ from pathlib import Path
 
 from sqlalchemy import func
 
+from backend.config import REPORTS_ROOT
 from backend.db import DemoRequest, Incident, User, get_session
 
 try:
@@ -21,9 +22,11 @@ SUPPORTED_REPORT_FORMATS = {"pdf", "csv", "xls", "json"}
 
 
 class ReportService:
-    def __init__(self, *, project_root: Path):
+    def __init__(self, *, project_root: Path, reports_dir: Path | None = None):
         self.project_root = Path(project_root)
-        self.reports_dir = self.project_root / "backend" / "reports"
+        # Defaults to config.REPORTS_ROOT (env-overridable via VIGIL_REPORTS_ROOT)
+        # so production can place reports on durable storage; unchanged for dev.
+        self.reports_dir = Path(reports_dir) if reports_dir is not None else REPORTS_ROOT
 
     def _display_path(self, path: Path) -> str:
         try:

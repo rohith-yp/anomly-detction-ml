@@ -14,7 +14,7 @@ import uuid
 from datetime import datetime
 from typing import Dict, List, Optional
 
-from sqlalchemy import delete, func, select, update
+from sqlalchemy import delete, func, select
 from sqlalchemy.exc import IntegrityError
 
 from backend.db import (
@@ -62,10 +62,26 @@ def _severity(confidence: float) -> str:
     )
 
 
-def _get_description(event_type: str, confidence: float) -> str:
+def _extra_positive_int(extra: dict | None, key: str) -> int | None:
+    try:
+        value = int((extra or {}).get(key) or 0)
+    except (TypeError, ValueError):
+        return None
+    return value if value > 0 else None
+
+
+def _get_description(event_type: str, confidence: float, extra: dict | None = None) -> str:
     if event_type == "violence":
+        people_count = _extra_positive_int(extra, "people_peak_count") or _extra_positive_int(extra, "people_count")
+        if people_count:
+            person_word = "person" if people_count == 1 else "people"
+            return f"Possible violence detected involving {people_count} {person_word}"
         return "Possible violence detected"
     if event_type == "crash":
+        vehicle_count = _extra_positive_int(extra, "vehicle_unique_count") or _extra_positive_int(extra, "vehicle_peak_count")
+        if vehicle_count:
+            vehicle_word = "vehicle" if vehicle_count == 1 else "vehicles"
+            return f"Possible vehicle crash detected involving {vehicle_count} {vehicle_word}"
         return "Possible vehicle crash detected"
     if event_type == "fire":
         return "Possible fire detected"
@@ -202,21 +218,24 @@ def add_incident(
         existing = session.scalars(stmt).first()
 
         if existing:
+            merged_extra = {**(existing.extra or {}), **(extra or {})}
             existing.timestamp = now_ts
             existing.confidence = round(confidence * 100, 1)
             existing.severity = severity
-            existing.description = _get_description(event_type, confidence)
+            existing.description = _get_description(event_type, confidence, merged_extra)
             existing.location = existing.location or camera_location(camera_id)
             existing.video_url = video_path
             existing.model = model
             existing.source_id = existing.source_id or source_id
             existing.model_registry_id = existing.model_registry_id or model_registry_id
             if extra:
-                existing.extra = {**(existing.extra or {}), **extra}
+                existing.extra = merged_extra
             _ensure_video_artifact(session, existing, video_path)
             session.commit()
             incident = existing
         else:
+            incident_extra = extra or {}
+            description = _get_description(event_type, confidence, incident_extra)
             incident = None
             for _ in range(_max_insert_retries):
                 incident = Incident(
@@ -232,12 +251,12 @@ def add_incident(
                     acknowledged=0,
                     ack_by_id=None,
                     assigned_security_id=None,
-                    description=_get_description(event_type, confidence),
+                    description=description,
                     confidence=round(confidence * 100, 1),
                     video_url=video_path,
                     model=model,
                     model_registry_id=model_registry_id,
-                    extra=extra or {},
+                    extra=incident_extra,
                 )
                 session.add(incident)
                 try:
@@ -246,7 +265,7 @@ def add_incident(
                         session,
                         incident_id=incident.id,
                         action_type="detect",
-                        note=_get_description(event_type, confidence),
+                        note=description,
                         details={
                             "camera_id": camera_id,
                             "source_id": source_id,
@@ -299,7 +318,9 @@ def get_incidents(limit: int = 50, event_type: Optional[str] = None, status: Opt
             stmt = stmt.where(Incident.type == event_type)
         if status:
             stmt = stmt.where(Incident.status == status)
-        return [row.to_dict() for row in session.scalars(stmt).unique().all()]
+        # List view does not need the full action history or every artifact
+        # blob — those are heavy joins that the dashboard polls every 60s.
+        return [row.to_dict(include_collections=False) for row in session.scalars(stmt).unique().all()]
 
 
 def get_incident_by_id(incident_id: str) -> Optional[Dict]:
