@@ -27,8 +27,8 @@ def test_model_registry_endpoint_lists_phase4_models(client, admin_token):
     assert {"violence", "crash", "people_count", "fire"}.issubset(tasks)
 
     fire_model = next(item for item in payload if item["task"] == "fire")
-    assert fire_model["enabled"] is False
-    assert fire_model["supported"] is False
+    assert fire_model["enabled"] is True
+    assert fire_model["supported"] is True
     assert fire_model["health_state"] in {"loaded", "warming", "active", "degraded", "failed"}
 
 
@@ -69,7 +69,7 @@ def test_run_inference_emits_normalized_phase4_contract(app_module, monkeypatch)
     assert payload["output_version"] == "phase4.v1"
     assert payload["task"] == "violence"
     assert payload["success"] is True
-    assert payload["model_id"] == "MODEL-VIOLENCE-V6"
+    assert payload["model_id"] == "MODEL-VIOLENCE-V11"
     assert payload["runtime"] == "torchscript"
     assert payload["detections"] == [{"label": "violence", "confidence": 0.91}]
     assert payload["people_count_sampled"] is True
@@ -77,6 +77,128 @@ def test_run_inference_emits_normalized_phase4_contract(app_module, monkeypatch)
     assert payload["auxiliary"]
     assert payload["auxiliary"][0]["task"] == "people_count"
     assert payload["auxiliary"][0]["metadata"]["people_count"] == 3
+
+
+def test_secondary_incident_wins_over_high_confidence_normal_primary(app_module, monkeypatch):
+    service = app_module.app.extensions["vigil"]["model_registry_service"]
+
+    monkeypatch.setattr(
+        service._adapters["violence"],
+        "detect",
+        lambda video_path, descriptor: {
+            "event": "normal",
+            "confidence": 0.99,
+            "latency_ms": 10,
+            "timestamp": 1710000000.0,
+            "score": 0.01,
+            "model": descriptor.name,
+        },
+    )
+    monkeypatch.setattr(
+        service._adapters["crash"],
+        "detect",
+        lambda video_path, descriptor: {
+            "event": "car_crash",
+            "confidence": 0.66,
+            "latency_ms": 11,
+            "timestamp": 1710000001.0,
+            "accident_prob": 0.66,
+            "normal_prob": 0.34,
+            "model": descriptor.name,
+        },
+    )
+
+    payload = service.run_camera_inference("unknown-camera.mp4", camera_id="CAM-999")
+
+    assert payload["event"] == "crash"
+    assert payload["task"] == "crash"
+    assert payload["is_incident"] is True
+    assert payload["incident_candidates"][0]["event"] == "crash"
+
+
+def test_violence_incident_runs_people_count_for_custom_camera(app_module, monkeypatch):
+    service = app_module.app.extensions["vigil"]["model_registry_service"]
+    service._people_sample_counters.clear()
+
+    monkeypatch.setattr(
+        service._adapters["violence"],
+        "detect",
+        lambda video_path, descriptor: {
+            "event": "violence",
+            "confidence": 0.93,
+            "latency_ms": 10,
+            "timestamp": 1710000000.0,
+            "score": 0.93,
+            "model": descriptor.name,
+        },
+    )
+    monkeypatch.setattr(
+        service._adapters["crash"],
+        "detect",
+        lambda video_path, descriptor: {
+            "event": "normal",
+            "confidence": 0.99,
+            "latency_ms": 11,
+            "timestamp": 1710000001.0,
+            "accident_prob": 0.01,
+            "normal_prob": 0.99,
+            "model": descriptor.name,
+        },
+    )
+    monkeypatch.setattr(
+        service._adapters["people_count"],
+        "detect",
+        lambda video_path, descriptor: {
+            "count": 5,
+            "peak_count": 6,
+            "confidence": 0.84,
+            "sampled_frames": 4,
+            "processed_frames": 8,
+            "frame_stride": 2,
+            "latency_ms": 7,
+            "timestamp": 1710000002.0,
+            "model": descriptor.name,
+        },
+    )
+
+    payload = service.run_camera_inference("custom-violence.mp4", camera_id="CAM-CUSTOM")
+
+    assert payload["event"] == "violence"
+    assert payload["is_incident"] is True
+    assert payload["people_count_sampled"] is True
+    assert payload["people_count"] == 5
+    assert payload["people_peak_count"] == 6
+
+
+def test_process_video_does_not_turn_normal_confidence_into_incident(app_module, monkeypatch):
+    from backend.services import incident_service
+    from backend.utils.smoothing import _history
+
+    _history.clear()
+    monkeypatch.setattr(
+        incident_service,
+        "run_inference",
+        lambda video_path, camera_id=None, **_kwargs: {
+            "event": "normal",
+            "task": "violence",
+            "confidence": 0.97,
+            "threshold": 0.315,
+            "metadata": {"score": 0.03},
+            "latency_ms": 9,
+            "timestamp": 1710000002.0,
+            "model": "unit-test-model",
+            "success": True,
+            "is_incident": False,
+            "incident_candidates": [],
+        },
+    )
+
+    payload = incident_service.process_video("CAM-TEST", "normal.mp4", update_state=False)
+
+    assert payload["event"] == "normal"
+    assert payload["confidence"] == 0.97
+    assert payload["smoothed_confidence"] == 0.03
+    assert payload["is_incident"] is False
 
 
 def test_customer_local_startup_fails_when_enabled_model_artifact_is_missing(tmp_path, monkeypatch):

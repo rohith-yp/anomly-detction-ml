@@ -7,28 +7,24 @@ from tests.test_app_security import auth_headers
 from tests.test_phase3_media_pipeline import _configure_media_dirs, _create_test_video, _wait_until
 
 
-def test_fire_model_toggle_reports_missing_artifact_state(client, admin_token):
+def test_fire_model_is_active_with_yolov8_artifact(client, admin_token):
     response = client.get("/api/models", headers=auth_headers(admin_token))
     assert response.status_code == 200
     payload = response.get_json()
 
     fire_model = next(item for item in payload if item["task"] == "fire")
-    assert fire_model["enabled"] is False
-    assert fire_model["status"] == "disabled"
-    assert fire_model["validation_errors"]
-    assert "fire model artifact contract" in fire_model["validation_errors"][0].lower()
+    assert fire_model["enabled"] is True
+    assert fire_model["status"] in {"active", "ready", "loaded", "warming"}
+    assert not fire_model.get("validation_errors")
 
-    enable_response = client.patch(
+    disable_response = client.patch(
         f"/api/models/{fire_model['id']}",
-        json={"enabled": True},
+        json={"enabled": False},
         headers=auth_headers(admin_token),
     )
-    assert enable_response.status_code == 200, enable_response.get_json()
-    enabled_payload = enable_response.get_json()
-    assert enabled_payload["enabled"] is True
-    assert enabled_payload["health_state"] == "failed"
-    assert enabled_payload["validation_errors"]
-    assert "fire model artifact contract" in enabled_payload["validation_errors"][0].lower()
+    assert disable_response.status_code == 200, disable_response.get_json()
+    disabled_payload = disable_response.get_json()
+    assert disabled_payload["enabled"] is False
 
 
 def test_upload_processing_creates_fire_incident_and_evidence(client, admin_token, app_module, monkeypatch, tmp_path):
@@ -44,7 +40,7 @@ def test_upload_processing_creates_fire_incident_and_evidence(client, admin_toke
             "event": "fire",
             "confidence": 0.96,
             "model": "Fire Detector",
-            "model_id": "MODEL-FIRE-RESERVED",
+            "model_id": "MODEL-FIRE-YOLOV8",
             "task": "fire",
             "runtime": "onnx",
             "health_state": "active",
@@ -58,7 +54,7 @@ def test_upload_processing_creates_fire_incident_and_evidence(client, admin_toke
                     "confidence": 0.96,
                     "task": "fire",
                     "model_name": "Fire Detector",
-                    "model_id": "MODEL-FIRE-RESERVED",
+                    "model_id": "MODEL-FIRE-YOLOV8",
                     "runtime": "onnx",
                     "health_state": "active",
                     "threshold": 0.55,
