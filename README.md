@@ -1,49 +1,69 @@
 # VIGIL
 
-VIGIL is a local-first surveillance demo stack with:
+VIGIL is a local-first, AI-powered surveillance stack that turns ordinary camera
+feeds into real-time safety alerts. It runs four detectors — **violence**,
+**crash**, **people counting**, and **fire** — over live or recorded video,
+captures incident evidence, and surfaces everything through an operator web UI.
 
-- a Flask backend at `backend/app.py`
-- a single active React/Vite frontend at `frontend/`
-- FFmpeg-managed live sources with HLS playback and stored incident evidence artifacts
-- bundled repo videos seeded into database-backed camera sources for recorded playback and detection demos
-- a phase-4 model registry/orchestrator for `violence`, `crash`, `people_count`, and a reserved `fire` slot
-- local bootstrap and preflight checks for reproducible startup
+- **Backend** — Flask app at `backend/app.py` with a model registry that drives
+  all detectors through one inference path.
+- **Frontend** — React/Vite single-page app in `frontend/`, including a live
+  webcam detection demo and multi-language (i18n) UI.
+- **Media pipeline** — FFmpeg-managed sources with HLS playback, bundled demo
+  videos, and stored incident evidence artifacts.
+- **Persistence** — SQLAlchemy models with **Alembic** migrations (SQLite for
+  demos, PostgreSQL for customer/production).
+- **Deployment** — Dockerized backend + frontend with `docker compose`, plus an
+  AWS ECS task-definition example and an image-push helper.
 
-Phase 0 cleaned the repo so the current runtime matches the docs and startup scripts.
+## Quick start with Docker
 
-## Active Runtime
+The fastest way to run the full stack end-to-end:
 
-- Backend entry: `python -m backend.app`
-- Frontend entry: `cd frontend; npm run dev`
-- Backend URL: `http://127.0.0.1:5000`
-- Frontend URL: `http://localhost:3000`
-- Default demo/dev SQLite DB: `runtime/vigil.db`
+```bash
+cp .env.example .env          # fill in AUTH_SECRET_KEY, DB settings, etc.
+docker compose up --build
+```
 
-## Local Modes
+- Frontend: http://localhost:3000
+- Backend API: http://127.0.0.1:5000
 
-- `demo_local`
-  - Demo toggles enabled
-  - May generate a temporary `AUTH_SECRET_KEY`
-- `customer_local`
-  - Demo toggles disabled
-  - Requires a real `AUTH_SECRET_KEY` with at least 16 non-placeholder characters
-  - Requires `DATABASE_URL` to point to PostgreSQL
-  - Refuses ephemeral auth secrets
-- `pi_lite`
-  - Non-demo control-plane profile for lightweight local or edge-style runs
-  - Requires a real `AUTH_SECRET_KEY` with at least 16 non-placeholder characters
-  - Uses SQLite by default unless `DATABASE_URL` is provided
-  - Keeps the simulator disabled unless explicitly enabled
+## Run from source
 
-## Fast Start
+### Backend
 
-PowerShell:
+```bash
+pip install -r requirements.txt
+alembic upgrade head           # bring the database to the current schema
+python -m backend.app
+```
+
+### Frontend
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+Default demo/dev SQLite database: `runtime/vigil.db`.
+
+## Run modes
+
+- **`demo_local`** — demo toggles enabled; may generate a temporary `AUTH_SECRET_KEY`.
+- **`customer_local`** — demo toggles disabled; requires a real `AUTH_SECRET_KEY`
+  (≥16 non-placeholder characters) and a PostgreSQL `DATABASE_URL`; refuses
+  ephemeral auth secrets.
+- **`pi_lite`** — non-demo, lightweight control-plane profile for local or
+  edge-style runs; SQLite by default, simulator disabled unless enabled.
+
+### Windows fast start (PowerShell)
 
 ```powershell
 .\start-vigil.ps1 -Mode demo_local
 ```
 
-For a customer-style local run:
+For a customer-style local run with PostgreSQL:
 
 ```powershell
 $env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
@@ -51,110 +71,55 @@ $env:DATABASE_URL = "postgresql://<db_user>:<db_password>@127.0.0.1:5432/vigil"
 .\start-vigil.ps1 -Mode customer_local -SyncDefaultUsers
 ```
 
-Replace `<db_user>` and `<db_password>` with the real PostgreSQL credentials configured on your machine.
-Do not keep the angle brackets in the final value. If the password contains reserved URL characters such as `#`, encode them, for example `Balo248#` becomes `Balo248%23`.
 `-SyncDefaultUsers` installs the supported local pilot accounts:
 
 - `admin@vigil.com` / `admin123`
 - `officer@vigil.com` / `officer123`
 - `security@vigil.com` / `security123`
 
-If you want a custom strong admin instead, use `-AdminEmail/-AdminPassword/-AdminName`.
+## Detectors
 
-For a lightweight local controller run:
+| Detector       | Model            | Purpose                                  |
+| -------------- | ---------------- | ---------------------------------------- |
+| `violence`     | sequence model   | Detect violent activity in a clip        |
+| `crash`        | sequence model   | Detect vehicle/impact crashes            |
+| `people_count` | YOLOv8           | Count people in frame                    |
+| `fire`         | YOLOv8           | Detect fire/smoke                        |
 
-```powershell
-$env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
-.\start-vigil.ps1 -Mode pi_lite
+All four are loaded and orchestrated through `backend/ai/model_registry_service.py`.
+Model weights (`*.pt`, `*.pth`, …) are **not** committed — see `.gitignore` and the
+deployment docs for where weights are sourced.
+
+## Database migrations
+
+Schema changes are managed with Alembic:
+
+```bash
+alembic upgrade head      # apply all migrations
+alembic revision -m "..." # create a new migration
 ```
 
-`start-vigil.ps1` calls `scripts/bootstrap.ps1` unless `-SkipBootstrap` is passed.
-When the mode is `demo_local`, the launcher also runs `python -m scripts.demo_data --mode demo_local seed` before the backend starts so the supported demo accounts are present.
+## AWS deployment
 
-## Bootstrap And Preflight
+`aws/ecs-task-definition.example.json` and `scripts/aws-push-images.sh` provide a
+starting point for deploying the backend and frontend images to AWS ECS. Copy the
+example task definition, fill in your account ID, region, and image URIs, then push
+images with the helper script.
 
-Bootstrap installs dependencies, runs migrations, and validates the machine:
+## Tests
 
-```powershell
-.\scripts\bootstrap.ps1 -Mode demo_local
+```bash
+python -m pytest                 # backend test suite
+cd frontend && npm run test      # frontend tests
 ```
 
-Preflight can be run directly:
+## Repository layout
 
-```powershell
-python -m scripts.preflight run --mode demo_local
-python -m scripts.preflight run --mode customer_local
-python -m scripts.preflight run --mode pi_lite
 ```
-
-Preflight checks:
-
-- Python 3.10+
-- Node/npm
-- FFmpeg
-- frontend tool binaries (`tsc`, `eslint`, `vite`)
-- env mode and auth secret rules
-- DB connectivity
-- writable backend data/report/model/media folders
-- enabled model artifacts
-
-The active `violence`, `crash`, and `people_count` artifacts were present on this machine during validation, but the weights are still treated as local install assets rather than committed repo truth. The `fire` model remains disabled until a supported artifact contract is supplied.
-
-## Media Pipeline
-
-- Live source kinds in v1: `simulator`, `upload_mp4`, `webcam`, `rtsp`
-- On startup, `demo_local` and `customer_local` sync bundled repo videos from `backend/data/retraining/true_positives/` onto the standard camera catalog so recorded playback/detection is available immediately
-- Canonical media root: `backend/media/`
-- Uploads: `backend/media/uploads/`
-- Live HLS cache: `backend/media/live/`
-- Incident evidence: `backend/media/incidents/`
-- Live playback: `/api/streams/<camera_id>/live`
-- Recorded evidence playback: artifact URLs returned by `/api/incidents`
-- Recorded source detection: `POST /api/sources/<source_id>/detect`
-
-## Model Registry
-
-- Model endpoint: `/api/models`
-- Active detector output contract: `phase4.v1`
-- Primary detector tasks: `violence`, `crash`
-- Auxiliary sampled metadata: `people_count`
-- Reserved task: `fire` stays disabled by default until a supported artifact contract exists
-
-Benchmark the active adapters on the local machine:
-
-```powershell
-python -m scripts.benchmark_models run --stem model-benchmark-2026-04-21
+backend/      Flask app, AI detectors, services, API routes
+frontend/     React/Vite SPA (operator UI + live demo)
+alembic/      database migrations
+aws/          deployment examples
+scripts/      bootstrap, runtime, benchmarking, and ops helpers
+tests/        backend test suite
 ```
-
-Latest benchmark artifact committed in this repo:
-
-- `docs/benchmarks/model-benchmark-2026-04-21.json`
-- `docs/benchmarks/model-benchmark-2026-04-21.md`
-
-## Verification
-
-Backend:
-
-```powershell
-python -m pytest -q
-```
-
-Frontend:
-
-```powershell
-cd frontend
-npm run typecheck
-npm run lint
-npm run build
-```
-
-## Repo Truth
-
-The repo baseline is documented in `docs/REPO_TRUTH.md`.
-Non-runtime historical artifacts live under `docs/archive/`.
-
-See also:
-
-- `docs/QUICK_START.md`
-- `docs/RUN_COMMANDS.md`
-- `docs/runbooks/README.md`
