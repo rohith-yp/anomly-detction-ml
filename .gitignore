@@ -46,3 +46,7 @@ backend/media/uploads/*
 !backend/media/uploads/.gitkeep
 backend/media/incidents/*
 !backend/media/incidents/.gitkeep
+
+# Local agent/editor config (not part of the app)
+.claude/
+.vscode/
