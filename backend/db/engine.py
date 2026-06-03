@@ -84,12 +84,23 @@ def _engine_kwargs(db_url: str) -> dict:
                 "pool_recycle": _get_int_env("DB_POOL_RECYCLE", 1800),
             }
         )
+        statement_timeout_ms = _get_int_env("DB_STATEMENT_TIMEOUT_MS", 30000)
+        if statement_timeout_ms > 0:
+            kwargs["connect_args"] = {
+                "options": f"-c statement_timeout={statement_timeout_ms}",
+            }
 
     return kwargs
 
 
-@lru_cache(maxsize=8)
+_ENGINE_CACHE: dict[str, Engine] = {}
+
+
 def _engine_for_url(db_url: str) -> Engine:
+    cached = _ENGINE_CACHE.get(db_url)
+    if cached is not None:
+        return cached
+
     engine = create_engine(db_url, **_engine_kwargs(db_url))
 
     if _is_sqlite(db_url):
@@ -101,6 +112,7 @@ def _engine_for_url(db_url: str) -> Engine:
             cursor.execute("PRAGMA synchronous=NORMAL")
             cursor.close()
 
+    _ENGINE_CACHE[db_url] = engine
     return engine
 
 
@@ -122,3 +134,19 @@ def get_sessionmaker(url: Optional[str] = None):
 
 def get_session(url: Optional[str] = None):
     return get_sessionmaker(url=url)
+
+
+def dispose_engine_cache() -> None:
+    """Dispose every cached SQLAlchemy engine and clear the cache.
+
+    Used in test teardown on Windows so SQLite WAL/SHM files can be
+    deleted by tempdir cleanup; otherwise pooled connections keep them
+    locked until interpreter exit.
+    """
+    for url, engine in list(_ENGINE_CACHE.items()):
+        try:
+            engine.dispose()
+        except Exception:
+            pass
+    _ENGINE_CACHE.clear()
+    _sessionmaker_for_url.cache_clear()
