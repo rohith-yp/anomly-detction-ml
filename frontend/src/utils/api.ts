@@ -24,12 +24,36 @@ export function buildAuthHeaders(headers: HeadersInit = {}): HeadersInit {
   return normalized;
 }
 
+// Custom event the App listens for to force-logout when any authenticated
+// request comes back 401. Components no longer need to detect token expiry
+// individually — they just call apiFetch and react to the regular Response.
+export const SESSION_EXPIRED_EVENT = 'vigil:session-expired';
+
+let lastSessionExpiredFiredAt = 0;
+
+function dispatchSessionExpired(): void {
+  if (typeof window === 'undefined') return;
+  const now = Date.now();
+  // Avoid an event storm if a screenful of polls all 401 at once.
+  if (now - lastSessionExpiredFiredAt < 2000) return;
+  lastSessionExpiredFiredAt = now;
+  window.dispatchEvent(new CustomEvent(SESSION_EXPIRED_EVENT));
+}
+
 export async function apiFetch(path: string, init: RequestInit = {}): Promise<Response> {
   const headers = buildAuthHeaders(init.headers);
-  return fetch(apiUrl(path), {
+  const hadToken = Boolean(getAuthToken());
+  const response = await fetch(apiUrl(path), {
     ...init,
     headers,
   });
+  if (response.status === 401 && hadToken) {
+    // Token was present but the server rejected it — assume expired/invalid
+    // and tell the App to log out cleanly. We still return the Response so
+    // callers can keep their existing 401-aware error handling.
+    dispatchSessionExpired();
+  }
+  return response;
 }
 
 export function withApiBase(path: string | undefined | null): string {

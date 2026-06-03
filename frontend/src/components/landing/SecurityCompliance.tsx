@@ -1,49 +1,51 @@
 import { motion } from 'motion/react';
 import { Shield, Lock, Database, Eye, FileCheck, Server } from 'lucide-react';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface SecurityComplianceProps {
   theme: 'light' | 'dark';
 }
 
 export function SecurityCompliance({ theme }: SecurityComplianceProps) {
+  const { t } = useI18n();
   const features = [
     {
       icon: Shield,
-      title: 'Enterprise Security',
-      description: 'End-to-end encryption for all data transmission and storage'
+      title: t('landing.compliance.enterprise.title'),
+      description: t('landing.compliance.enterprise.description'),
     },
     {
       icon: Lock,
-      title: 'Access Control',
-      description: 'Role-based permissions with multi-factor authentication'
+      title: t('landing.compliance.access.title'),
+      description: t('landing.compliance.access.description'),
     },
     {
       icon: Database,
-      title: 'Data Privacy',
-      description: 'GDPR and CCPA compliant with automatic data anonymization'
+      title: t('landing.compliance.privacy.title'),
+      description: t('landing.compliance.privacy.description'),
     },
     {
       icon: Eye,
-      title: 'Audit Logging',
-      description: 'Complete audit trails for all system activities'
+      title: t('landing.compliance.audit.title'),
+      description: t('landing.compliance.audit.description'),
     },
     {
       icon: FileCheck,
-      title: 'Compliance Ready',
-      description: 'SOC 2, ISO 27001 certified infrastructure'
+      title: t('landing.compliance.ready.title'),
+      description: t('landing.compliance.ready.description'),
     },
     {
       icon: Server,
-      title: 'Flexible Deployment',
-      description: 'Cloud or on-premise options to meet your needs'
-    }
+      title: t('landing.compliance.deploy.title'),
+      description: t('landing.compliance.deploy.description'),
+    },
   ];
 
   const certifications = [
-    { name: 'SOC 2', status: 'Certified' },
-    { name: 'ISO 27001', status: 'Certified' },
-    { name: 'GDPR', status: 'Compliant' },
-    { name: 'CCPA', status: 'Compliant' }
+    { name: 'SOC 2', status: t('landing.compliance.certified') },
+    { name: 'ISO 27001', status: t('landing.compliance.certified') },
+    { name: 'GDPR', status: t('landing.compliance.compliant') },
+    { name: 'CCPA', status: t('landing.compliance.compliant') },
   ];
 
   return (
@@ -62,17 +64,17 @@ export function SecurityCompliance({ theme }: SecurityComplianceProps) {
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#06b6d4]/10 border border-[#06b6d4]/30 mb-6">
             <Shield className="w-4 h-4 text-[#06b6d4]" />
-            <span className="text-sm text-[#06b6d4] font-medium">Enterprise-Grade Security</span>
+            <span className="text-sm text-[#06b6d4] font-medium">{t('landing.compliance.badge')}</span>
           </div>
           <h2 className={`text-4xl sm:text-5xl mb-4 ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Your Security is Our Priority
+            {t('landing.compliance.headline')}
           </h2>
           <p className={`text-xl max-w-2xl mx-auto ${
             theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
           }`}>
-            Built with industry-leading security standards and compliance frameworks
+            {t('landing.compliance.subhead')}
           </p>
         </motion.div>
 
@@ -122,7 +124,7 @@ export function SecurityCompliance({ theme }: SecurityComplianceProps) {
           <h3 className={`text-2xl mb-8 text-center ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Certifications & Compliance
+            {t('landing.compliance.certs')}
           </h3>
           <div className="grid grid-cols-2 md:grid-cols-4 gap-6">
             {certifications.map((cert, index) => (

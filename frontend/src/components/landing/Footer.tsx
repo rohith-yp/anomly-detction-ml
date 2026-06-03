@@ -1,3 +1,5 @@
+import { useI18n } from '../../i18n/I18nProvider';
+
 interface FooterProps {
   theme: 'light' | 'dark';
   onBookDemo: () => void;
@@ -5,6 +7,7 @@ interface FooterProps {
 }
 
 export function Footer({ theme, onBookDemo, onLogin }: FooterProps) {
+  const { t } = useI18n();
   const scrollToSection = (sectionId: string) => {
     const element = document.getElementById(sectionId);
     if (element) {
@@ -29,82 +32,82 @@ export function Footer({ theme, onBookDemo, onLogin }: FooterProps) {
               VIGIL
             </div>
             <p className={`mb-6 ${theme === 'dark' ? 'text-gray-400' : 'text-gray-600'}`}>
-              AI-powered surveillance for safer, smarter operations.
+              {t('landing.footer.tagline')}
             </p>
             <p className={`text-sm ${theme === 'dark' ? 'text-gray-500' : 'text-gray-500'}`}>
-              Enterprise-grade AI surveillance
+              {t('landing.footer.trust1')}
               <br />
-              Trusted by businesses worldwide
+              {t('landing.footer.trust2')}
               <br />
-              (c) 2025 VIGIL. All rights reserved.
+              {t('landing.footer.copyright')}
             </p>
           </div>
 
           <div>
-            <h4 className={`mb-4 font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Product</h4>
+            <h4 className={`mb-4 font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{t('landing.footer.product')}</h4>
             <ul className="space-y-2">
               <li>
                 <button onClick={() => scrollToSection('features')} className={`transition-colors ${linkClass}`}>
-                  Features
+                  {t('landing.nav.features')}
                 </button>
               </li>
               <li>
                 <button onClick={() => scrollToSection('use-cases')} className={`transition-colors ${linkClass}`}>
-                  Use Cases
+                  {t('landing.nav.useCases')}
                 </button>
               </li>
               <li>
                 <button onClick={() => scrollToSection('technology')} className={`transition-colors ${linkClass}`}>
-                  Technology
+                  {t('landing.nav.technology')}
                 </button>
               </li>
               <li>
                 <button onClick={() => scrollToSection('team')} className={`transition-colors ${linkClass}`}>
-                  Team
+                  {t('landing.footer.team')}
                 </button>
               </li>
             </ul>
           </div>
 
           <div>
-            <h4 className={`mb-4 font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Documentation</h4>
+            <h4 className={`mb-4 font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{t('landing.footer.docs')}</h4>
             <ul className="space-y-2">
-              <li><a href="#" className={`transition-colors ${linkClass}`}>Technical Specs</a></li>
-              <li><a href="#" className={`transition-colors ${linkClass}`}>API Reference</a></li>
-              <li><a href="#" className={`transition-colors ${linkClass}`}>Dataset Info</a></li>
-              <li><a href="#" className={`transition-colors ${linkClass}`}>Model Architecture</a></li>
+              <li><a href="#" className={`transition-colors ${linkClass}`}>{t('landing.footer.docsSpecs')}</a></li>
+              <li><a href="#" className={`transition-colors ${linkClass}`}>{t('landing.footer.docsApi')}</a></li>
+              <li><a href="#" className={`transition-colors ${linkClass}`}>{t('landing.footer.docsDataset')}</a></li>
+              <li><a href="#" className={`transition-colors ${linkClass}`}>{t('landing.footer.docsArchitecture')}</a></li>
             </ul>
           </div>
 
           <div>
-            <h4 className={`mb-4 font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>Project</h4>
+            <h4 className={`mb-4 font-semibold ${theme === 'dark' ? 'text-white' : 'text-gray-900'}`}>{t('landing.footer.project')}</h4>
             <ul className="space-y-2">
-              <li><a href="#" className={`transition-colors ${linkClass}`}>About</a></li>
+              <li><a href="#" className={`transition-colors ${linkClass}`}>{t('landing.footer.about')}</a></li>
               <li>
                 <button onClick={onBookDemo} className={`transition-colors ${linkClass}`}>
-                  Request Demo
+                  {t('landing.footer.requestDemo')}
                 </button>
               </li>
               <li>
                 <button onClick={onLogin} className={`transition-colors ${linkClass}`}>
-                  System Login
+                  {t('landing.footer.systemLogin')}
                 </button>
               </li>
-              <li><a href="#" className={`transition-colors ${linkClass}`}>Contact</a></li>
+              <li><a href="#" className={`transition-colors ${linkClass}`}>{t('landing.footer.contact')}</a></li>
             </ul>
           </div>
         </div>
 
         <div className="flex flex-col items-center justify-between gap-4 border-t border-[#06b6d4]/20 pt-8 sm:flex-row">
           <p className={`text-sm ${theme === 'dark' ? 'text-[#94a3b8]' : 'text-gray-500'}`}>
-            (c) 2025 VIGIL Systems. All rights reserved.
+            {t('landing.footer.bottomCopyright')}
           </p>
           <div className={`flex items-center gap-4 text-sm ${theme === 'dark' ? 'text-[#94a3b8]' : 'text-gray-500'}`}>
-            <a href="#" className="transition-colors hover:text-[#06b6d4]">Privacy Policy</a>
+            <a href="#" className="transition-colors hover:text-[#06b6d4]">{t('landing.footer.privacy')}</a>
             <span>&bull;</span>
-            <a href="#" className="transition-colors hover:text-[#06b6d4]">Terms of Service</a>
+            <a href="#" className="transition-colors hover:text-[#06b6d4]">{t('landing.footer.terms')}</a>
             <span>&bull;</span>
-            <a href="#" className="transition-colors hover:text-[#06b6d4]">Security</a>
+            <a href="#" className="transition-colors hover:text-[#06b6d4]">{t('landing.footer.security')}</a>
           </div>
         </div>
       </div>

@@ -1,5 +1,6 @@
 import { motion, useScroll, useTransform } from 'motion/react';
 import { Play, ArrowRight } from 'lucide-react';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface HeroProps {
   theme: 'light' | 'dark';
@@ -7,6 +8,7 @@ interface HeroProps {
 }
 
 export function Hero({ theme, onBookDemo }: HeroProps) {
+  const { t } = useI18n();
   // Parallax scrolling effect - Extended for longer scroll distance
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 2000], [0, 600]);
@@ -142,15 +144,14 @@ export function Hero({ theme, onBookDemo }: HeroProps) {
             className="max-w-4xl mx-auto mb-8"
           >
             <h1 className="text-5xl sm:text-6xl lg:text-7xl mb-6 leading-tight text-white drop-shadow-2xl">
-              Intelligent Surveillance
+              {t('landing.hero.headlineLine1')}
               <br />
               <span className="bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] bg-clip-text text-transparent drop-shadow-lg">
-                That Works for You
+                {t('landing.hero.headlineLine2')}
               </span>
             </h1>
             <p className="text-xl sm:text-2xl max-w-3xl mx-auto text-gray-200 drop-shadow-lg">
-              Transform your existing cameras into powerful AI-driven safety systems. 
-              Detect accidents, prevent violence, and optimize operations in real-time.
+              {t('landing.hero.subhead')}
             </p>
           </motion.div>
 
@@ -162,9 +163,9 @@ export function Hero({ theme, onBookDemo }: HeroProps) {
             className="flex flex-wrap justify-center gap-8 mb-12"
           >
             {[
-              { value: '95%+', label: 'Detection Accuracy' },
-              { value: '<1s', label: 'Response Time' },
-              { value: '24/7', label: 'Real-Time Monitoring' }
+              { value: '95%+', label: t('landing.hero.statAccuracy') },
+              { value: '<1s', label: t('landing.hero.statResponse') },
+              { value: '24/7', label: t('landing.hero.statMonitoring') }
             ].map((stat, index) => (
               <motion.div 
                 key={index} 
@@ -195,7 +196,7 @@ export function Hero({ theme, onBookDemo }: HeroProps) {
               onClick={onBookDemo}
               className="group flex items-center gap-2 px-8 py-4 bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] text-white rounded-lg hover:shadow-lg hover:shadow-[#06b6d4]/50 transition-all text-lg font-medium"
             >
-              <span>Book a Demo</span>
+              <span>{t('landing.hero.bookDemo')}</span>
               <ArrowRight className="w-5 h-5 group-hover:translate-x-1 transition-transform" />
             </motion.button>
             <motion.button
@@ -205,7 +206,7 @@ export function Hero({ theme, onBookDemo }: HeroProps) {
               className="flex items-center gap-2 px-8 py-4 border-2 border-white/30 text-white hover:bg-white/10 hover:border-white/50 backdrop-blur-sm rounded-lg transition-all text-lg font-medium"
             >
               <Play className="w-5 h-5" />
-              <span>See It in Action</span>
+              <span>{t('landing.hero.seeAction')}</span>
             </motion.button>
           </motion.div>
 
@@ -218,19 +219,19 @@ export function Hero({ theme, onBookDemo }: HeroProps) {
           >
             <div className="flex items-center gap-2 text-sm text-gray-300 drop-shadow-md">
               <div className="w-2 h-2 rounded-full bg-green-500" />
-              <span>SOC 2 Certified</span>
+              <span>{t('landing.hero.trustSoc')}</span>
             </div>
             <div className="flex items-center gap-2 text-sm text-gray-300 drop-shadow-md">
               <div className="w-2 h-2 rounded-full bg-green-500" />
-              <span>ISO 27001</span>
+              <span>{t('landing.hero.trustIso')}</span>
             </div>
             <div className="flex items-center gap-2 text-sm text-gray-300 drop-shadow-md">
               <div className="w-2 h-2 rounded-full bg-green-500" />
-              <span>GDPR Compliant</span>
+              <span>{t('landing.hero.trustGdpr')}</span>
             </div>
             <div className="flex items-center gap-2 text-sm text-gray-300 drop-shadow-md">
               <div className="w-2 h-2 rounded-full bg-blue-500 animate-pulse" />
-              <span>99.9% Uptime</span>
+              <span>{t('landing.hero.trustUptime')}</span>
             </div>
           </motion.div>
         </div>

@@ -1,6 +1,7 @@
 import { motion, useScroll, useTransform } from 'motion/react';
 import { Building2, GraduationCap, ShoppingBag, Train } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface UseCasesProps {
   theme: 'light' | 'dark';
@@ -9,6 +10,7 @@ interface UseCasesProps {
 import { useState } from 'react';
 
 export function UseCases({ theme }: UseCasesProps) {
+  const { t } = useI18n();
   // Parallax scrolling effect for background
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 6000], [0, -300]);
@@ -17,44 +19,44 @@ export function UseCases({ theme }: UseCasesProps) {
   const useCases = [
     {
       icon: Building2,
-      title: 'Corporate Facilities',
-      description: 'Enhance workplace safety and optimize building operations with intelligent monitoring.',
+      title: t('landing.useCases.corporate.title'),
+      description: t('landing.useCases.corporate.description'),
       benefits: [
-        'Reduce workplace incidents',
-        'Optimize security staffing',
-        'Monitor occupancy compliance'
-      ]
+        t('landing.useCases.corporate.b1'),
+        t('landing.useCases.corporate.b2'),
+        t('landing.useCases.corporate.b3'),
+      ],
     },
     {
       icon: GraduationCap,
-      title: 'Educational Campuses',
-      description: 'Create safer learning environments with proactive threat detection and crowd management.',
+      title: t('landing.useCases.education.title'),
+      description: t('landing.useCases.education.description'),
       benefits: [
-        'Protect students and staff',
-        'Faster emergency response',
-        'Track campus traffic patterns'
-      ]
+        t('landing.useCases.education.b1'),
+        t('landing.useCases.education.b2'),
+        t('landing.useCases.education.b3'),
+      ],
     },
     {
       icon: ShoppingBag,
-      title: 'Retail & Hospitality',
-      description: 'Improve customer experience and operational efficiency through advanced analytics.',
+      title: t('landing.useCases.retail.title'),
+      description: t('landing.useCases.retail.description'),
       benefits: [
-        'Optimize staff scheduling',
-        'Understand customer flow',
-        'Enhance loss prevention'
-      ]
+        t('landing.useCases.retail.b1'),
+        t('landing.useCases.retail.b2'),
+        t('landing.useCases.retail.b3'),
+      ],
     },
     {
       icon: Train,
-      title: 'Transportation Hubs',
-      description: 'Secure high-traffic areas and manage crowds effectively in real-time.',
+      title: t('landing.useCases.transport.title'),
+      description: t('landing.useCases.transport.description'),
       benefits: [
-        'Detect accidents instantly',
-        'Manage crowd density',
-        'Improve passenger safety'
-      ]
-    }
+        t('landing.useCases.transport.b1'),
+        t('landing.useCases.transport.b2'),
+        t('landing.useCases.transport.b3'),
+      ],
+    },
   ];
 
   const [showDiagram, setShowDiagram] = useState(false);
@@ -101,18 +103,18 @@ export function UseCases({ theme }: UseCasesProps) {
           <h2 className={`text-4xl sm:text-5xl mb-6 ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Built for Every Industry
+            {t('landing.useCases.headline')}
           </h2>
           <p className={`text-xl max-w-3xl mx-auto ${
             theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
           }`}>
-            VIGIL adapts to your unique security and operational needs
+            {t('landing.useCases.subhead')}
           </p>
           <button
             onClick={() => setShowDiagram(true)}
             className="mt-6 px-6 py-3 bg-[#06b6d4] text-white rounded-lg shadow hover:bg-[#0ea5e9] transition-colors"
           >
-            View System Use Case Diagram
+            {t('landing.useCases.viewDiagram')}
           </button>
         </motion.div>
 
@@ -123,11 +125,11 @@ export function UseCases({ theme }: UseCasesProps) {
               <button
                 onClick={() => setShowDiagram(false)}
                 className="absolute top-2 right-2 text-gray-600 hover:text-red-500 text-2xl font-bold"
-                aria-label="Close"
+                aria-label={t('common.close')}
               >
                 ×
               </button>
-              <h3 className="text-xl font-semibold mb-4 text-center">AI-Powered Surveillance System - Use Case Diagram</h3>
+              <h3 className="text-xl font-semibold mb-4 text-center">{t('landing.useCases.diagramTitle')}</h3>
               <img
                 src="/ai-surveillance-usecase-diagram.png"
                 alt="AI-Powered Surveillance System Use Case Diagram"

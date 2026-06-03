@@ -18,6 +18,7 @@ import {
   Maximize2,
   Volume2,
   VolumeX,
+  Users,
   UserCheck,
   UserPlus,
 } from 'lucide-react';
@@ -169,20 +170,24 @@ export function IncidentsView({
   const rejectedCount = incidents.filter((i) => i.status === 'rejected').length;
 
   // Export handlers
+  const buildExportRow = (inc: Incident) => {
+    const incidentAny = inc as Incident & { model?: string; model_task?: string };
+    return {
+      id: inc.id,
+      timestamp: inc.timestamp,
+      cameraId: inc.cameraId,
+      cameraName: inc.cameraId,
+      type: inc.type,
+      confidence: inc.confidence / 100,
+      location: inc.location,
+      status: inc.status,
+      aiModel: incidentAny.model || incidentAny.model_task || inc.type || 'unknown',
+    };
+  };
+
   const handleExportCSV = () => {
     try {
-      const exportData = filteredIncidents.map(inc => ({
-        id: inc.id,
-        timestamp: inc.timestamp,
-        cameraId: inc.cameraId,
-        cameraName: inc.cameraId, // Using cameraId as name for now
-        type: inc.type,
-        confidence: inc.confidence / 100,
-        location: inc.location,
-        status: inc.status,
-        aiModel: 'YOLO-v8',
-      }));
-      exportIncidentsToCSV(exportData as any);
+      exportIncidentsToCSV(filteredIncidents.map(buildExportRow) as any);
       toast.success('Incidents exported to CSV successfully');
     } catch {
       toast.error('Failed to export CSV');
@@ -191,18 +196,7 @@ export function IncidentsView({
 
   const handleExportPDF = () => {
     try {
-      const exportData = filteredIncidents.map(inc => ({
-        id: inc.id,
-        timestamp: inc.timestamp,
-        cameraId: inc.cameraId,
-        cameraName: inc.cameraId,
-        type: inc.type,
-        confidence: inc.confidence / 100,
-        location: inc.location,
-        status: inc.status,
-        aiModel: 'YOLO-v8',
-      }));
-      exportIncidentsToPDF(exportData as any);
+      exportIncidentsToPDF(filteredIncidents.map(buildExportRow) as any);
       toast.success('Incidents exported to PDF successfully');
     } catch {
       toast.error('Failed to export PDF');
@@ -424,16 +418,30 @@ export function IncidentsView({
       {/* Incidents List */}
       <div className="space-y-3">
         {filteredIncidents.length === 0 ? (
-          <Card className={vigilClasses.card}>
-            <CardContent className="p-12 text-center text-muted-foreground">
-              <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
-              <p className="text-lg font-medium">No incidents matched your search</p>
-              <p className="text-sm">Try adjusting your filters or search query</p>
-              <Button variant="link" onClick={() => { setSearchQuery(''); setFilter('all'); setSeverityFilter('all'); }}>
-                Clear all filters
-              </Button>
-            </CardContent>
-          </Card>
+          incidents.length === 0 ? (
+            <Card className={vigilClasses.card}>
+              <CardContent className="p-12 text-center text-muted-foreground">
+                <AlertCircle className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p className="text-lg font-medium">No incidents yet</p>
+                <p className="text-sm">
+                  Trigger the live demo from the Live view, or open the demo
+                  library to fire a bundled clip — incidents will appear here in
+                  real time.
+                </p>
+              </CardContent>
+            </Card>
+          ) : (
+            <Card className={vigilClasses.card}>
+              <CardContent className="p-12 text-center text-muted-foreground">
+                <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
+                <p className="text-lg font-medium">No incidents matched your search</p>
+                <p className="text-sm">Try adjusting your filters or search query</p>
+                <Button variant="link" onClick={() => { setSearchQuery(''); setFilter('all'); setSeverityFilter('all'); }}>
+                  Clear all filters
+                </Button>
+              </CardContent>
+            </Card>
+          )
         ) : (
           filteredIncidents.map((incident, index) => {
             const incidentMeta = getIncidentMeta(incident.type, {
@@ -444,6 +452,7 @@ export function IncidentsView({
             const TypeIcon = incidentMeta.listIcon;
             const isDispatched = incident.status === 'dispatched';
             const summary = incidentMeta.summary;
+            const violencePeopleCount = incidentMeta.kind === 'violence' ? Number(incident.people_count || 0) : 0;
             return (
               <motion.div
                 key={incident.id}
@@ -526,6 +535,12 @@ export function IncidentsView({
                               <Clock className="w-4 h-4" />
                               <span>{incident.timestamp}</span>
                             </div>
+                            {violencePeopleCount > 0 && (
+                              <div className="flex items-center gap-1">
+                                <Users className="w-4 h-4" />
+                                <span>YOLO: {violencePeopleCount} {violencePeopleCount === 1 ? 'person' : 'people'}</span>
+                              </div>
+                            )}
                           </div>
 
                           <div className="mt-2">

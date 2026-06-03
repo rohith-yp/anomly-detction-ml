@@ -1,12 +1,14 @@
 import { motion, useScroll, useTransform } from 'motion/react';
 import { Quote, Building2, School, ShoppingBag } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface TestimonialsProps {
   theme: 'light' | 'dark';
 }
 
 export function Testimonials({ theme }: TestimonialsProps) {
+  const { t } = useI18n();
   // Parallax scrolling effect for background
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 7000], [0, -300]);
@@ -15,28 +17,28 @@ export function Testimonials({ theme }: TestimonialsProps) {
   const testimonials = [
     {
       icon: Building2,
-      quote: "VIGIL's accident detection has reduced our emergency response times by 45%. The instant alerts have been crucial for protecting our employees and assets.",
-      company: "Global Logistics Corporation",
-      role: "Safety Director",
-      industry: "Transportation & Logistics",
-      stat: "45% faster response"
+      quote: t('landing.testimonials.t1.quote'),
+      company: t('landing.testimonials.t1.company'),
+      role: t('landing.testimonials.t1.role'),
+      industry: t('landing.testimonials.t1.industry'),
+      stat: t('landing.testimonials.t1.stat'),
     },
     {
       icon: School,
-      quote: "The violence detection system gives us peace of mind. We can monitor our entire campus in real-time and respond to incidents before they escalate.",
-      company: "University Campus Security",
-      role: "Director of Campus Safety",
-      industry: "Education",
-      stat: "96% detection rate"
+      quote: t('landing.testimonials.t2.quote'),
+      company: t('landing.testimonials.t2.company'),
+      role: t('landing.testimonials.t2.role'),
+      industry: t('landing.testimonials.t2.industry'),
+      stat: t('landing.testimonials.t2.stat'),
     },
     {
       icon: ShoppingBag,
-      quote: "People counting analytics transformed our staffing strategy. We've reduced labor costs by 30% while improving customer service during peak hours.",
-      company: "National Retail Chain",
-      role: "Operations Director",
-      industry: "Retail",
-      stat: "30% cost savings"
-    }
+      quote: t('landing.testimonials.t3.quote'),
+      company: t('landing.testimonials.t3.company'),
+      role: t('landing.testimonials.t3.role'),
+      industry: t('landing.testimonials.t3.industry'),
+      stat: t('landing.testimonials.t3.stat'),
+    },
   ];
 
   return (
@@ -80,12 +82,12 @@ export function Testimonials({ theme }: TestimonialsProps) {
           <h2 className={`text-4xl sm:text-5xl mb-4 ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Trusted by Industry Leaders
+            {t('landing.testimonials.headline')}
           </h2>
           <p className={`text-xl max-w-2xl mx-auto ${
             theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
           }`}>
-            See how businesses are transforming safety and operations with VIGIL
+            {t('landing.testimonials.subhead')}
           </p>
         </motion.div>
 

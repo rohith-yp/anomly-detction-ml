@@ -14,6 +14,7 @@ export type IncidentKind = 'violence' | 'crash' | 'fire' | 'other';
 
 export interface IncidentMetaOptions {
   peopleCount?: number | null;
+  vehicleCount?: number | null;
   description?: string | null;
 }
 
@@ -61,28 +62,45 @@ export function getIncidentMeta(type?: string, options: IncidentMetaOptions = {}
   const kind = normalizeIncidentKind(type);
   const peopleCount = Number(options.peopleCount || 0);
   const description = String(options.description || '').trim();
+  const peopleLabel = peopleCount === 1 ? '1 person' : `${peopleCount} people`;
 
   if (kind === 'violence') {
+    const summary = peopleCount > 0
+      ? description
+        ? /people|person/i.test(description)
+          ? description
+          : `${description} involving ${peopleLabel}`
+        : `Violence detected involving ${peopleLabel}`
+      : description || 'Violence detected';
     return {
       kind,
       tone: 'red',
       label: 'Violence',
-      listTitle: peopleCount > 0 ? `Violence (${peopleCount} people)` : 'Violence',
+      listTitle: peopleCount > 0 ? `Violence (${peopleLabel})` : 'Violence',
       detectionLabel: 'VIOLENCE DETECTED',
-      summary: description || (peopleCount > 0 ? `Violence detected involving ${peopleCount} people` : 'Violence detected'),
+      summary,
       listIcon: Users,
       alertIcon: Siren,
     };
   }
 
   if (kind === 'crash') {
+    const vehicleCount = Number(options.vehicleCount || 0);
+    const vehicleLabel = vehicleCount === 1 ? '1 vehicle' : `${vehicleCount} vehicles`;
+    const summary = vehicleCount > 0
+      ? description
+        ? /vehicle|car/i.test(description)
+          ? description
+          : `${description} involving ${vehicleLabel}`
+        : `Vehicle crash involving ${vehicleLabel}`
+      : description || 'Car crash detected';
     return {
       kind,
       tone: 'orange',
       label: 'Car Crash',
-      listTitle: 'Car Crash',
+      listTitle: vehicleCount > 0 ? `Car Crash (${vehicleLabel})` : 'Car Crash',
       detectionLabel: 'CRASH DETECTED',
-      summary: description || 'Car crash detected',
+      summary,
       listIcon: Car,
       alertIcon: AlertTriangle,
     };

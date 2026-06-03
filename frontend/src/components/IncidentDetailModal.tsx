@@ -10,6 +10,7 @@ import {
   MapPin,
   UserPlus,
   User,
+  Users,
   XCircle,
 } from 'lucide-react';
 
@@ -23,6 +24,7 @@ import { vigilClasses } from './vigil-theme';
 import { HlsVideoPlayer } from './HlsVideoPlayer';
 import { apiFetch, withApiBase } from '../utils/api';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
+import { useI18n } from '../i18n/I18nProvider';
 
 import type { Incident } from '../hooks/useRealtimeIncidents';
 
@@ -125,6 +127,7 @@ export function IncidentDetailModal({
   onResolve,
   userRole = 'admin',
 }: IncidentDetailModalProps) {
+  const { t } = useI18n();
   const [notes, setNotes] = useState('');
   const [isSavingNote, setIsSavingNote] = useState(false);
   const [responders, setResponders] = useState<ResponderOption[]>([]);
@@ -156,6 +159,34 @@ export function IncidentDetailModal({
 
     return withApiBase(rawPath);
   }, [incident]);
+
+  const preClipUrl = useMemo(() => {
+    if (!incident) return '';
+    const artifactPre = incident.artifacts?.find((artifact) => artifact?.artifact_kind === 'pre_clip');
+    const rawPath = incident.pre_clip_url || artifactPre?.public_url || '';
+    return rawPath ? withApiBase(rawPath) : '';
+  }, [incident]);
+
+  const postClipUrl = useMemo(() => {
+    if (!incident) return '';
+    const artifactPost = incident.artifacts?.find((artifact) => artifact?.artifact_kind === 'post_clip');
+    const rawPath = incident.post_clip_url || artifactPost?.public_url || '';
+    return rawPath ? withApiBase(rawPath) : '';
+  }, [incident]);
+
+  const hasPrePost = Boolean(preClipUrl || postClipUrl);
+  const [evidenceTab, setEvidenceTab] = useState<'combined' | 'pre' | 'post'>('combined');
+
+  useEffect(() => {
+    setEvidenceTab(hasPrePost ? 'pre' : 'combined');
+  }, [incident?.id, hasPrePost]);
+
+  const activeEvidenceUrl =
+    evidenceTab === 'pre' && preClipUrl
+      ? preClipUrl
+      : evidenceTab === 'post' && postClipUrl
+        ? postClipUrl
+        : videoUrl;
 
   const activityLog = useMemo(() => {
     if (!incident?.actions?.length) return [];
@@ -222,8 +253,11 @@ export function IncidentDetailModal({
   const isAssigned = incident.status === 'acknowledged' || incident.status === 'dispatched';
   const incidentMeta = getIncidentMeta(incident.type, {
     peopleCount: incident.people_count,
+    vehicleCount: incident.vehicle_count,
     description: incident.description,
   });
+  const violencePeopleCount = incidentMeta.kind === 'violence' ? Number(incident.people_count || 0) : 0;
+  const crashVehicleCount = incidentMeta.kind === 'crash' ? Number(incident.vehicle_count || 0) : 0;
   const toneStyles = getIncidentToneStyles(incidentMeta.tone);
   const TypeIcon = incidentMeta.listIcon;
   const assignedResponder =
@@ -330,7 +364,7 @@ export function IncidentDetailModal({
                   </Badge>
                 </DialogTitle>
                 <DialogDescription className={`${vigilClasses.textMuted} mt-2`}>
-                  {incident.description || 'AI-detected incident requiring review.'}
+                  {incidentMeta.summary || 'AI-detected incident requiring review.'}
                 </DialogDescription>
                 <div className="mt-3 flex flex-wrap items-center gap-2">
                   <Badge className={getSeverityColor(incident.severity)}>
@@ -339,6 +373,16 @@ export function IncidentDetailModal({
                   <Badge className={toneStyles.badge}>
                     {incidentMeta.detectionLabel}
                   </Badge>
+                  {violencePeopleCount > 0 && (
+                    <Badge className="border-red-500/30 bg-red-500/10 text-red-400">
+                      YOLO: {violencePeopleCount} {violencePeopleCount === 1 ? 'person' : 'people'}
+                    </Badge>
+                  )}
+                  {crashVehicleCount > 0 && (
+                    <Badge className="border-orange-500/30 bg-orange-500/10 text-orange-400">
+                      YOLO: {crashVehicleCount} {crashVehicleCount === 1 ? 'vehicle' : 'vehicles'}
+                    </Badge>
+                  )}
                   <Badge className={getStatusBadgeClass(incident.status)}>
                     {incident.status.toUpperCase()}
                   </Badge>
@@ -448,20 +492,58 @@ export function IncidentDetailModal({
             </TabsList>
 
             <TabsContent value="video" className="mt-4 space-y-4">
+              {hasPrePost && (
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    size="sm"
+                    variant={evidenceTab === 'pre' ? 'default' : 'outline'}
+                    onClick={() => setEvidenceTab('pre')}
+                    disabled={!preClipUrl}
+                    className="h-8"
+                  >
+                    {t('incidents.moment')}
+                  </Button>
+                  <Button
+                    size="sm"
+                    variant={evidenceTab === 'post' ? 'default' : 'outline'}
+                    onClick={() => setEvidenceTab('post')}
+                    disabled={!postClipUrl}
+                    className="h-8"
+                  >
+                    {t('incidents.aftermath')}
+                  </Button>
+                  {videoUrl && (
+                    <Button
+                      size="sm"
+                      variant={evidenceTab === 'combined' ? 'default' : 'outline'}
+                      onClick={() => setEvidenceTab('combined')}
+                      className="h-8"
+                    >
+                      {t('incidents.combined')}
+                    </Button>
+                  )}
+                </div>
+              )}
               <div className="relative aspect-video overflow-hidden rounded-lg border border-gray-800 bg-black">
-                {videoUrl ? (
+                {activeEvidenceUrl ? (
                   <HlsVideoPlayer
-                    src={videoUrl}
+                    key={`${incident.id}-${evidenceTab}`}
+                    src={activeEvidenceUrl}
                     className="h-full w-full object-contain"
                     controls
                     autoPlay
                   />
                 ) : (
                   <div className="absolute inset-0 flex items-center justify-center text-gray-400">
-                    <p>Video unavailable for this incident.</p>
+                    <p>{t('incidents.videoUnavailable')}</p>
                   </div>
                 )}
               </div>
+              {hasPrePost && (
+                <p className="text-xs text-muted-foreground">
+                  Moment: pre-incident window. Aftermath: forward-recorded window after the detection.
+                </p>
+              )}
             </TabsContent>
 
             <TabsContent value="details" className="mt-4 space-y-4">
@@ -471,7 +553,7 @@ export function IncidentDetailModal({
                   <div className="space-y-3">
                     <div>
                       <p className={`text-xs ${vigilClasses.textMuted}`}>Description</p>
-                      <p className={vigilClasses.textPrimary}>{incident.description || 'No description available.'}</p>
+                      <p className={vigilClasses.textPrimary}>{incidentMeta.summary || 'No description available.'}</p>
                     </div>
                     <div className="grid grid-cols-2 gap-3">
                       <div>
@@ -483,6 +565,34 @@ export function IncidentDetailModal({
                         <p className={`${vigilClasses.textPrimary} capitalize`}>{incident.severity}</p>
                       </div>
                     </div>
+                    {violencePeopleCount > 0 && (
+                      <div className="flex items-start gap-2 rounded-md border border-red-500/20 bg-red-500/10 p-3">
+                        <Users className="mt-0.5 h-4 w-4 text-red-400" />
+                        <div>
+                          <p className={`text-xs ${vigilClasses.textMuted}`}>YOLO People Count</p>
+                          <p className={vigilClasses.textPrimary}>
+                            {violencePeopleCount} {violencePeopleCount === 1 ? 'person' : 'people'} involved
+                            {incident.people_unique_count
+                              ? ` (${incident.people_unique_count} tracked unique)`
+                              : ''}
+                          </p>
+                        </div>
+                      </div>
+                    )}
+                    {crashVehicleCount > 0 && (
+                      <div className="flex items-start gap-2 rounded-md border border-orange-500/20 bg-orange-500/10 p-3">
+                        <Users className="mt-0.5 h-4 w-4 text-orange-400" />
+                        <div>
+                          <p className={`text-xs ${vigilClasses.textMuted}`}>YOLO Vehicle Count</p>
+                          <p className={vigilClasses.textPrimary}>
+                            {crashVehicleCount} {crashVehicleCount === 1 ? 'vehicle' : 'vehicles'} involved
+                            {incident.vehicle_peak_count && incident.vehicle_peak_count !== crashVehicleCount
+                              ? ` (peak ${incident.vehicle_peak_count})`
+                              : ''}
+                          </p>
+                        </div>
+                      </div>
+                    )}
                     <div>
                       <p className={`mb-1 text-xs ${vigilClasses.textMuted}`}>AI Confidence</p>
                       <div className="flex items-center gap-2">

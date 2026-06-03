@@ -1,12 +1,31 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LoginScreen } from "./components/LoginScreen";
 import { ModernSecurityLayout } from "./components/ModernSecurityLayout";
 import { Toaster } from "./components/ui/sonner";
 import { ThemeProvider } from "./components/ThemeProvider";
-import { LandingPage } from "./components/landing/LandingPage";
 import { VigilRealtimeProvider } from "./providers/VigilRealtimeProvider";
-import { apiUrl } from "./utils/api";
+import { I18nProvider } from "./i18n/I18nProvider";
+import { AppErrorBoundary } from "./components/AppErrorBoundary";
+import { apiUrl, SESSION_EXPIRED_EVENT } from "./utils/api";
+import { toast } from "sonner";
+
+// LandingPage is only rendered on the public marketing route. Lazy-loading
+// it keeps the SecurityApp bundle leaner — the auth flow doesn't need any
+// of the marketing components on first paint.
+const LandingPage = lazy(() =>
+  import("./components/landing/LandingPage").then((mod) => ({ default: mod.LandingPage })),
+);
+
+function RouteFallback() {
+  return (
+    <div className="min-h-screen flex items-center justify-center bg-slate-950 text-slate-100">
+      <div className="text-center">
+        <h1 className="text-xl font-semibold">Loading…</h1>
+      </div>
+    </div>
+  );
+}
 
 type UserRole = "admin" | "officer" | "security" | null;
 type PersistedSession = {
@@ -147,6 +166,23 @@ function SecurityApp() {
     clearSession();
   };
 
+  // Centralised token-expired handling: when any API call returns 401 with a
+  // token present, apiFetch dispatches SESSION_EXPIRED_EVENT and we hard-log
+  // the user out here with a clear toast. Saves every component from having
+  // to detect token expiry individually.
+  useEffect(() => {
+    if (!isAuthenticated) return;
+    const onSessionExpired = () => {
+      toast.error('Session expired — please sign in again.');
+      handleLogout();
+    };
+    window.addEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onSessionExpired);
+    // handleLogout is stable enough for this purpose — only state setters
+    // and a localStorage clear; intentionally omitted from deps.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isAuthenticated]);
+
   if (!authReady) {
     return (
       <>
@@ -189,16 +225,22 @@ function SecurityApp() {
 
 export default function App() {
   return (
-    <ThemeProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/" element={<LandingPage />} />
-          <Route path="/landing" element={<LandingPage />} />
-          <Route path="/app" element={<SecurityApp />} />
-          {/* Fallback */}
-          <Route path="*" element={<Navigate to="/app" replace />} />
-        </Routes>
-      </BrowserRouter>
-    </ThemeProvider>
+    <AppErrorBoundary>
+      <ThemeProvider>
+        <I18nProvider>
+          <BrowserRouter>
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<LandingPage />} />
+                <Route path="/landing" element={<LandingPage />} />
+                <Route path="/app" element={<SecurityApp />} />
+                {/* Fallback */}
+                <Route path="*" element={<Navigate to="/app" replace />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </I18nProvider>
+      </ThemeProvider>
+    </AppErrorBoundary>
   );
 }

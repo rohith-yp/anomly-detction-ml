@@ -1,12 +1,14 @@
 import { motion, useScroll, useTransform } from 'motion/react';
 import { Brain, Zap, Lock, Cloud } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
+import { useI18n } from '../../i18n/I18nProvider';
 
 interface TechnologyProps {
   theme: 'light' | 'dark';
 }
 
 export function Technology({ theme }: TechnologyProps) {
+  const { t } = useI18n();
   // Parallax scrolling effect for background
   const { scrollY } = useScroll();
   const y = useTransform(scrollY, [0, 5000], [0, -300]);
@@ -15,28 +17,28 @@ export function Technology({ theme }: TechnologyProps) {
   const features = [
     {
       icon: Brain,
-      title: 'Advanced AI Models',
-      description: 'State-of-the-art deep learning technology for accurate, real-time detection across all three core features.',
-      stat: '95%+ Accuracy'
+      title: t('landing.technology.ai.title'),
+      description: t('landing.technology.ai.description'),
+      stat: t('landing.technology.ai.stat'),
     },
     {
       icon: Zap,
-      title: 'Lightning Fast',
-      description: 'Process video feeds in real-time with sub-second response times. Get instant alerts when it matters most.',
-      stat: '<1s Response'
+      title: t('landing.technology.fast.title'),
+      description: t('landing.technology.fast.description'),
+      stat: t('landing.technology.fast.stat'),
     },
     {
       icon: Lock,
-      title: 'Enterprise Security',
-      description: 'Bank-level encryption and compliance with global data protection standards. Your data stays secure.',
-      stat: 'SOC 2 Certified'
+      title: t('landing.technology.security.title'),
+      description: t('landing.technology.security.description'),
+      stat: t('landing.technology.security.stat'),
     },
     {
       icon: Cloud,
-      title: 'Seamless Integration',
-      description: 'Works with your existing camera infrastructure. Cloud or on-premise deployment options available.',
-      stat: '48hr Setup'
-    }
+      title: t('landing.technology.integration.title'),
+      description: t('landing.technology.integration.description'),
+      stat: t('landing.technology.integration.stat'),
+    },
   ];
 
   return (
@@ -80,18 +82,18 @@ export function Technology({ theme }: TechnologyProps) {
         >
           <div className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#06b6d4]/10 border border-[#06b6d4]/30 mb-6">
             <span className="text-sm bg-gradient-to-r from-[#06b6d4] to-[#0ea5e9] bg-clip-text text-transparent font-medium">
-              Technology That Delivers
+              {t('landing.technology.badge')}
             </span>
           </div>
           <h2 className={`text-4xl sm:text-5xl mb-6 ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Powerful. Reliable. Easy to Deploy.
+            {t('landing.technology.headline')}
           </h2>
           <p className={`text-xl max-w-3xl mx-auto ${
             theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
           }`}>
-            Enterprise-grade AI surveillance that works with your existing infrastructure
+            {t('landing.technology.subhead')}
           </p>
         </motion.div>
 
@@ -157,12 +159,12 @@ export function Technology({ theme }: TechnologyProps) {
           <h3 className={`text-2xl mb-4 ${
             theme === 'dark' ? 'text-white' : 'text-gray-900'
           }`}>
-            Compatible with Your Existing Cameras
+            {t('landing.technology.compatibleTitle')}
           </h3>
           <p className={`text-lg max-w-2xl mx-auto ${
             theme === 'dark' ? 'text-gray-400' : 'text-gray-600'
           }`}>
-            VIGIL integrates seamlessly with RTSP, HTTP, and major camera brands including Hikvision, Dahua, Axis, and more
+            {t('landing.technology.compatibleBody')}
           </p>
         </motion.div>
       </div>

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Badge } from './ui/badge';
 import { Progress } from './ui/progress';
@@ -11,12 +12,13 @@ import {
   Flame,
   HardDrive,
   RefreshCw,
+  RotateCcw,
   Server,
   ShieldAlert,
   Wifi,
   WifiOff,
 } from 'lucide-react';
-import { apiFetch } from '../utils/api';
+import { apiFetch, buildAuthHeaders } from '../utils/api';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
 
 interface SystemMetric {
@@ -42,7 +44,11 @@ interface ModelHealthItem {
   supported?: boolean;
 }
 
-export function SystemHealthView() {
+interface SystemHealthViewProps {
+  role?: 'admin' | 'officer' | 'security' | null;
+}
+
+export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
   const [stats, setStats] = useState<any>(null);
   const [models, setModels] = useState<ModelHealthItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -50,6 +56,53 @@ export function SystemHealthView() {
   const [lastSuccessAt, setLastSuccessAt] = useState<string | null>(null);
   const [isConnected, setIsConnected] = useState(true);
   const [updatingModelId, setUpdatingModelId] = useState<string | null>(null);
+  const [resettingDemo, setResettingDemo] = useState(false);
+  const [runtimeMode, setRuntimeMode] = useState<string | null>(null);
+  // Show the Reset Demo control only for admins running demo_local. The
+  // backend enforces the same rule, so this is a UX gate, not a security one.
+  const canResetDemo = role === 'admin' && runtimeMode === 'demo_local';
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const response = await apiFetch('/api/health');
+        if (!response.ok || cancelled) return;
+        const payload = await response.json();
+        if (!cancelled) setRuntimeMode(payload?.runtime_mode || null);
+      } catch {
+        // health endpoint failure is surfaced elsewhere; just leave runtimeMode null.
+      }
+    })();
+    return () => { cancelled = true; };
+  }, []);
+
+  const handleResetDemo = async () => {
+    if (resettingDemo) return;
+    const confirmed = window.confirm(
+      'Reset all demo state? This clears every incident, dispatch, and action so the next rehearsal starts clean. On-disk evidence is preserved.',
+    );
+    if (!confirmed) return;
+    setResettingDemo(true);
+    try {
+      const response = await apiFetch('/api/demo/reset', {
+        method: 'POST',
+        headers: buildAuthHeaders({ 'Content-Type': 'application/json' }),
+        body: JSON.stringify({}),
+      });
+      if (!response.ok) {
+        const text = await response.text().catch(() => '');
+        throw new Error(text || `HTTP ${response.status}`);
+      }
+      toast.success('Demo state reset — incidents and dispatches cleared.');
+      await fetchStats(false);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Reset failed';
+      toast.error(`Demo reset failed: ${message}`);
+    } finally {
+      setResettingDemo(false);
+    }
+  };
 
   const fetchStats = async (_showFailureToast = false) => {
     try {
@@ -243,6 +296,19 @@ export function SystemHealthView() {
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
           Retry Sync
         </Button>
+        {canResetDemo && (
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={handleResetDemo}
+            disabled={resettingDemo}
+            className="gap-2 border-amber-400/60 text-amber-700 hover:bg-amber-100/30 dark:text-amber-300 dark:hover:bg-amber-500/10"
+            title="Clear all incidents/dispatches so the next demo run starts clean."
+          >
+            <RotateCcw className={`w-4 h-4 ${resettingDemo ? 'animate-spin' : ''}`} />
+            {resettingDemo ? 'Resetting…' : 'Reset Demo'}
+          </Button>
+        )}
       </div>
 
       {isLoading && !stats && (
