@@ -49,10 +49,16 @@ def _threshold_for_event(event: str) -> float:
 
 
 def _incident_candidates(result: dict) -> list[dict]:
+    # The orchestrator always returns an "incident_candidates" list reflecting
+    # its gating/arbitration decision (it may be empty when a detection was
+    # gated out, e.g. a phantom crash). Trust it verbatim — do NOT fall back to
+    # rebuilding an incident from the headline, or gated detections would be
+    # re-persisted here. The [result] fallback is only for legacy callers that
+    # never populate the key AND already flagged an incident.
     candidates = result.get("incident_candidates")
-    if isinstance(candidates, list) and candidates:
+    if isinstance(candidates, list):
         return [item for item in candidates if isinstance(item, dict)]
-    return [result] if isinstance(result, dict) else []
+    return [result] if isinstance(result, dict) and result.get("is_incident") else []
 
 
 def _optional_int(value) -> int | None:
@@ -670,6 +676,14 @@ def demo_trigger():
             enabled=True,
         )
 
+    # Pin the camera's detection profile to the requested event so the chosen
+    # detector is the primary one and the hard crash gate treats a crash demo as
+    # a legitimate crash-profile source (otherwise the gate would drop it).
+    try:
+        camera_service().update_camera(camera_id, detection_profile=event_type)
+    except Exception:
+        pass
+
     result = process_video_fn()(camera_id, resolved_video)
     if not result.get("success", False) and not force_event:
         raise_api_error(
@@ -728,7 +742,12 @@ def demo_trigger():
 
 @stream_bp.route("/api/media/<path:filename>", methods=["GET"])
 @stream_bp.route("/videos/<path:filename>", methods=["GET"])
+@require_auth
 def serve_video(filename: str):
+    # Auth required: this serves surveillance evidence/footage. The token may be
+    # supplied as a Bearer header (API/HLS.js xhr) or a ?token= query param,
+    # since browser <video src>/<img> tags cannot set headers. The resolver is
+    # allowlist-scoped to media dirs so it cannot leak source or other files.
     resolved = camera_service().resolve_served_media(filename)
     if not resolved:
         raise_api_error(404, "video_not_found", "Video file not found")
