@@ -61,6 +61,33 @@ COPY alembic /app/alembic
 COPY alembic.ini /app/alembic.ini
 COPY scripts /app/scripts
 
+# Model weights are required at runtime: customer_local refuses to boot if an
+# enabled detector's artifact can't load, which on ECS becomes a crash loop.
+# They are baked from the build context (backend/models + the crash weight under
+# backend/ai/crash_detector). FAIL THE BUILD LOUDLY if any are missing so a CI
+# build without weights can never produce a silently-broken image. Build with
+# --build-arg REQUIRE_MODELS=0 if you instead mount weights at /app/backend/models
+# (and the crash weight) from EFS at runtime.
+ARG REQUIRE_MODELS=1
+RUN if [ "$REQUIRE_MODELS" = "1" ]; then \
+        missing=0; \
+        for f in \
+            backend/models/Violence.pt \
+            backend/models/Violence_config.json \
+            backend/models/yolov8n.pt \
+            backend/models/fire_detector_yolo.pt \
+            backend/ai/crash_detector/mobilenetv2_lstm_finetuned.pt; do \
+            if [ ! -f "/app/$f" ]; then echo "ERROR: required model artifact missing: $f" >&2; missing=1; fi; \
+        done; \
+        if [ "$missing" = "1" ]; then \
+            echo "Provide weights in the build context, or build with --build-arg REQUIRE_MODELS=0 and mount them at runtime." >&2; \
+            exit 1; \
+        fi; \
+        echo "All required model artifacts present in image."; \
+    else \
+        echo "REQUIRE_MODELS=0: skipping model presence check (expecting a runtime/EFS mount)."; \
+    fi
+
 # Ensure a non-root user owns runtime/media dirs.
 RUN useradd --no-create-home --uid 1000 vigil && \
     mkdir -p /app/backend/media/uploads /app/backend/media/live /app/backend/media/incidents \

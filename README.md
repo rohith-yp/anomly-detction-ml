@@ -87,8 +87,43 @@ $env:DATABASE_URL = "postgresql://<db_user>:<db_password>@127.0.0.1:5432/vigil"
 | `fire`         | YOLOv8           | Detect fire/smoke                        |
 
 All four are loaded and orchestrated through `backend/ai/model_registry_service.py`.
-Model weights (`*.pt`, `*.pth`, …) are **not** committed — see `.gitignore` and the
-deployment docs for where weights are sourced.
+Model weights (`*.pt`, `*.pth`, …) are **not** committed — see `.gitignore`.
+
+> **Crash detector caveat.** The current crash model is miscalibrated (it scores
+> some violence footage higher than real crashes), so it is **hard gated**: a
+> crash incident is only raised on a crash-profile camera, when the violence
+> model did not fire on the same clip, and crash confidence clears
+> `CRASH_HEADLINE_MIN_CONFIDENCE`. The orchestrator also emits a single incident
+> per clip (`SINGLE_INCIDENT_PER_CLIP`), so a violence clip never also files a
+> phantom crash. Tune/disable via the env vars in `.env.example`; retraining the
+> crash model is the real fix.
+
+### Providing model weights for deployment
+
+The required artifacts are:
+
+```
+backend/models/Violence.pt
+backend/models/Violence_config.json
+backend/models/yolov8n.pt
+backend/models/fire_detector_yolo.pt
+backend/ai/crash_detector/mobilenetv2_lstm_finetuned.pt
+```
+
+Two supported strategies (pick one):
+
+1. **Bake into the image (default).** Place the weights at the paths above before
+   `docker build`. The backend image **fails the build** if any are missing
+   (`REQUIRE_MODELS=1`), so a CI build without weights can never produce an image
+   that crash-loops on ECS. This is the path the example ECS task definition
+   assumes.
+2. **Mount at runtime.** Build with `--build-arg REQUIRE_MODELS=0` and mount the
+   weights into `/app/backend/models` (and the crash weight) from an EFS access
+   point, mirroring how media is mounted. `docker-compose.yml` already mounts
+   `./backend/models` this way for local runs.
+
+In all cases `customer_local` refuses to boot if an **enabled** detector's
+artifact cannot load, so missing weights fail fast and loud rather than silently.
 
 ## Database migrations
 
@@ -105,6 +140,32 @@ alembic revision -m "..." # create a new migration
 starting point for deploying the backend and frontend images to AWS ECS. Copy the
 example task definition, fill in your account ID, region, and image URIs, then push
 images with the helper script.
+
+### ⚠️ Single-instance constraint (run exactly one backend task)
+
+The backend keeps several pieces of state **in-process**, so it must run as a
+**single instance** — set the ECS service **desired count to 1 with no
+autoscaling**, and keep gunicorn at `--workers 1` (scale with `--threads`, not
+`--workers`). Running two or more tasks/workers breaks:
+
+- **Login + demo-booking rate limiting** (`backend/utils/rate_limit.py`) — each
+  process has its own counters, so limits multiply per task.
+- **Detection smoothing** (`backend/utils/smoothing.py`) — per-camera rolling
+  windows are process-local.
+- **Realtime fan-out** — SocketIO uses `async_mode="threading"` with no message
+  queue, so events emitted by one task don't reach clients on another.
+
+To scale horizontally later, move rate-limit + smoothing state to Redis and add a
+SocketIO Redis message queue; only then raise the task/worker count.
+
+The edge config also matters for security:
+
+- Terminate **TLS at the ALB** and add HSTS/CSP there (the SPA is served by nginx
+  without those headers).
+- Block public access to **`/metrics`** at the ALB/security group (it also
+  requires `METRICS_TOKEN` or admin auth now — see `.env.example`).
+- Set **`TRUSTED_PROXY_COUNT`** to the number of proxies in front of the backend
+  (ALB → nginx → backend = `2`) so client-IP rate limiting isn't spoofable.
 
 ## Tests
 

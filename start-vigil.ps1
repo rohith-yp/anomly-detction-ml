@@ -304,7 +304,7 @@ $backendCmd = $backendCmdParts -join "; "
 
 $frontendCmd = @(
     "Set-Location '$frontendPath'",
-    "`$env:VITE_API_URL='http://127.0.0.1:5000'",
+    "`$env:VITE_API_BASE_URL='http://127.0.0.1:5000'",
     "Write-Host 'VIGIL Frontend ($Mode)' -ForegroundColor Green",
     "npm run dev"
 ) -join "; "
