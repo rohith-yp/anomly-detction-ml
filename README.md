@@ -16,6 +16,19 @@ captures incident evidence, and surfaces everything through an operator web UI.
 - **Deployment** — Dockerized backend + frontend with `docker compose`, plus an
   AWS ECS task-definition example and an image-push helper.
 
+## Getting the code (Git LFS)
+
+Model weights and demo media are stored with **Git LFS**, so install it once and
+**clone** the repo (don't use GitHub's "Download ZIP" — that yields LFS pointer
+files, not the real weights/videos):
+
+```bash
+git lfs install
+git clone https://github.com/AAA2026/VIGIL.git
+# already cloned without LFS? fetch the binaries:
+git lfs pull
+```
+
 ## Quick start with Docker
 
 The fastest way to run the full stack end-to-end:
