@@ -87,7 +87,8 @@ $env:DATABASE_URL = "postgresql://<db_user>:<db_password>@127.0.0.1:5432/vigil"
 | `fire`         | YOLOv8           | Detect fire/smoke                        |
 
 All four are loaded and orchestrated through `backend/ai/model_registry_service.py`.
-Model weights (`*.pt`, `*.pth`, …) are **not** committed — see `.gitignore`.
+The shipped model weights **are committed** (see `.gitignore` allowlist), so a
+fresh clone runs out-of-the-box with no extra download step.
 
 > **Crash detector caveat.** The current crash model is miscalibrated (it scores
 > some violence footage higher than real crashes), so it is **hard gated**: a
@@ -98,9 +99,10 @@ Model weights (`*.pt`, `*.pth`, …) are **not** committed — see `.gitignore`.
 > phantom crash. Tune/disable via the env vars in `.env.example`; retraining the
 > crash model is the real fix.
 
-### Providing model weights for deployment
+### Model weights
 
-The required artifacts are:
+These artifacts are **committed to the repo**, so cloning/downloading `main` is
+enough to run the full stack — no separate weight download:
 
 ```
 backend/models/Violence.pt
@@ -110,20 +112,10 @@ backend/models/fire_detector_yolo.pt
 backend/ai/crash_detector/mobilenetv2_lstm_finetuned.pt
 ```
 
-Two supported strategies (pick one):
-
-1. **Bake into the image (default).** Place the weights at the paths above before
-   `docker build`. The backend image **fails the build** if any are missing
-   (`REQUIRE_MODELS=1`), so a CI build without weights can never produce an image
-   that crash-loops on ECS. This is the path the example ECS task definition
-   assumes.
-2. **Mount at runtime.** Build with `--build-arg REQUIRE_MODELS=0` and mount the
-   weights into `/app/backend/models` (and the crash weight) from an EFS access
-   point, mirroring how media is mounted. `docker-compose.yml` already mounts
-   `./backend/models` this way for local runs.
-
-In all cases `customer_local` refuses to boot if an **enabled** detector's
-artifact cannot load, so missing weights fail fast and loud rather than silently.
+The backend image bakes them in and **fails the build** if any are missing
+(`--build-arg REQUIRE_MODELS=0` to skip when mounting from EFS instead). If you
+swap in your own weights, keep the same paths. `customer_local` refuses to boot
+if an **enabled** detector's artifact cannot load, so problems fail fast and loud.
 
 ## Database migrations
 

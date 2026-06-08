@@ -1,0 +1,40 @@
+{
+  "model_type": "MobileNetV2_BiLSTM_Attn",
+  "model_version": "v11_production",
+  "input_shape": [
+    1,
+    16,
+    3,
+    224,
+    224
+  ],
+  "clip_len": 16,
+  "frame_size": 224,
+  "frame_stride": 2,
+  "normalization": {
+    "mean": [0.485, 0.456, 0.406],
+    "std": [0.229, 0.224, 0.225]
+  },
+  "output": {
+    "kind": "sigmoid_calibrated",
+    "calibration": "platt",
+    "embedded_calibration": true,
+    "note": "V11DeployWrapper applies sigmoid + Platt calibration internally; raw output is already a probability in [0, 1]."
+  },
+  "threshold_profiles": {
+    "balanced": 0.44,
+    "high_recall": 0.30,
+    "high_precision": 0.65
+  },
+  "deploy_profile": "balanced",
+  "deploy_threshold": 0.44,
+  "best_threshold": 0.44,
+  "label_map": {
+    "0": "NonViolence",
+    "1": "Violence"
+  },
+  "device_patches": {
+    "remap_cuda_to_cpu": true,
+    "reason": "TorchScript LSTM hardcodes hidden-state device=cuda:0 from the GPU export; we patch the IR to cpu at load time so the model runs on CPU-only deployments."
+  }
+}

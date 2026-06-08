@@ -21,7 +21,9 @@ frontend/dist/
 .DS_Store
 *.log
 
-# Model weights (do not commit)
+# Model weights. By default weights are ignored, BUT the specific shipped
+# artifacts below are committed so a fresh clone runs out-of-the-box (see
+# README "Providing model weights"). Other/experimental weights stay ignored.
 *.pt
 *.pth
 *.ckpt
@@ -29,8 +31,13 @@ frontend/dist/
 *.weights
 MODELS/
 models/
-backend/models/
+backend/models/*
 !backend/models/.MODEL_PATHS.txt
+!backend/models/Violence.pt
+!backend/models/Violence_config.json
+!backend/models/yolov8n.pt
+!backend/models/fire_detector_yolo.pt
+!backend/ai/crash_detector/mobilenetv2_lstm_finetuned.pt
 
 # Local environment and runtime artifacts
 frontend/.env.local
