@@ -369,6 +369,10 @@ class User(Base):
     role = Column(String(20), nullable=False, default="officer")
     status = Column(String(20), nullable=False, default="active")
     incidents = Column(Integer, default=0)
+    # Bumped to revoke all outstanding auth tokens for this user (logout-all,
+    # suspend/deactivate, role change, password change). A token whose embedded
+    # version != this value is rejected. See backend/api/security.py.
+    token_version = Column(Integer, nullable=False, default=0, server_default="0")
     last_login = Column(String(50), nullable=True)
     manager_user_id = Column(String, ForeignKey("users.id"), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow, nullable=False)

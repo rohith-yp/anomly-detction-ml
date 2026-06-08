@@ -338,6 +338,11 @@ logger.info(
     SIMULATOR_ENABLED,
     ONLINE_MODE_LOCKED,
 )
+logger.info(
+    "SINGLE-INSTANCE MODE: rate-limit, smoothing and SocketIO state are "
+    "process-local. Run exactly one task with gunicorn --workers 1 (scale with "
+    "--threads). Do NOT enable autoscaling until this state moves to Redis."
+)
 
 
 def start_simulator():

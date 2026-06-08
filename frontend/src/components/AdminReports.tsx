@@ -24,6 +24,7 @@ import { ReportViewer } from './ReportViewer';
 
 import { Report } from '../data/reportsData';
 import { deleteReport, downloadReportFile, fetchReportById, fetchReports } from '../utils/reportsApi';
+import { useI18n } from '../i18n/I18nProvider';
 
 function parseReportDate(value: string): Date | null {
   const parsed = new Date(value);
@@ -59,6 +60,9 @@ function matchesDateRange(date: Date | null, range: string): boolean {
 }
 
 export function AdminReports() {
+  const { t } = useI18n();
+  const typeLabel = (type: string) => t(`reports.type${type.charAt(0).toUpperCase()}${type.slice(1)}`) || type;
+  const statusLabel = (status: string) => t(`reports.status${status.charAt(0).toUpperCase()}${status.slice(1)}`) || status;
   const [searchQuery, setSearchQuery] = useState('');
   const [selectedFilter, setSelectedFilter] = useState<'all' | 'incidents' | 'fire' | 'analytics' | 'cameras'>('all');
   const [dateRange, setDateRange] = useState('last-30-days');
@@ -84,7 +88,7 @@ export function AdminReports() {
     } catch {
       setBackendConnected(false);
       if (showFailureToast) {
-        toast.error('Reports API unavailable.');
+        toast.error(t('reports.apiUnavailable'));
       }
     } finally {
       setIsLoading(false);
@@ -121,10 +125,10 @@ export function AdminReports() {
   );
 
   const stats = [
-    { label: 'Total Reports', value: reports.length.toString(), icon: FileText, color: 'text-blue-400' },
-    { label: 'This Month', value: reportsThisMonth.toString(), icon: TrendingUp, color: 'text-green-400' },
-    { label: 'Generators', value: generatorCount.toString(), icon: Users, color: 'text-purple-400' },
-    { label: 'Total Incidents', value: reports.reduce((acc, r) => acc + (r.incidentsCount || 0), 0).toString(), icon: AlertCircle, color: 'text-red-400' },
+    { label: t('reports.statTotal'), value: reports.length.toString(), icon: FileText, color: 'text-blue-400' },
+    { label: t('reports.statThisMonth'), value: reportsThisMonth.toString(), icon: TrendingUp, color: 'text-green-400' },
+    { label: t('reports.statGenerators'), value: generatorCount.toString(), icon: Users, color: 'text-purple-400' },
+    { label: t('reports.statIncidents'), value: reports.reduce((acc, r) => acc + (r.incidentsCount || 0), 0).toString(), icon: AlertCircle, color: 'text-red-400' },
   ];
 
   const filteredReports = reports.filter((report) => {
@@ -143,9 +147,9 @@ export function AdminReports() {
     try {
       await deleteReport(id);
       setReports((previous) => previous.filter((report) => report.id !== id));
-      toast.success('Report deleted permanently');
+      toast.success(t('reports.deletedOk'));
     } catch {
-      toast.error('Failed to delete report');
+      toast.error(t('reports.deleteFail'));
     }
   };
 
@@ -161,9 +165,9 @@ export function AdminReports() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success(`Downloaded ${report.title}`);
+      toast.success(t('reports.downloadedOk', { title: report.title }));
     } catch {
-      toast.error('Failed to download report');
+      toast.error(t('reports.downloadFail'));
     }
   };
 
@@ -175,7 +179,7 @@ export function AdminReports() {
       const data = await fetchReportById(report.id);
       setViewedReportData(data);
     } catch {
-      toast.error('Failed to open report');
+      toast.error(t('reports.openFail'));
       setViewedReportData(null);
     } finally {
       setIsLoadingReportData(false);
@@ -238,18 +242,18 @@ export function AdminReports() {
       <div className="flex items-center justify-between">
         <div>
           <h2 className={`text-2xl font-bold ${vigilClasses.textPrimary}`}>
-            Reports Management
+            {t('reports.title')}
           </h2>
           <p className={vigilClasses.textMuted}>
-            View, generate, and manage all system reports with advanced filtering
+            {t('reports.subtitle')}
           </p>
           <div className="mt-2 flex items-center gap-3 text-xs">
             <span className={`inline-flex items-center gap-1.5 ${backendConnected ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
               {backendConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-              {backendConnected ? 'Reports API Connected' : 'Reports API Degraded'}
+              {backendConnected ? t('reports.apiConnected') : t('reports.apiDegraded')}
             </span>
             <span className={vigilClasses.textMuted}>
-              Last sync: {lastSuccessAt || 'Not synced yet'}
+              {t('reports.lastSync')}: {lastSuccessAt || t('reports.notSynced')}
             </span>
           </div>
         </div>
@@ -261,14 +265,14 @@ export function AdminReports() {
             className="gap-2"
           >
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            Retry Sync
+            {t('reports.retrySync')}
           </Button>
           <Button
             className="bg-gradient-to-r from-cyan-600 to-blue-600 hover:from-cyan-700 hover:to-blue-700 text-gray-900 dark:text-white"
             onClick={handleGenerateReport}
           >
             <FileText className="w-4 h-4 mr-2" />
-            Generate New Report
+            {t('reports.generateNew')}
           </Button>
         </div>
       </div>
@@ -301,7 +305,7 @@ export function AdminReports() {
             <div className="flex-1 relative">
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-400" />
               <Input
-                placeholder="Search reports by title or ID..."
+                placeholder={t('reports.searchPlaceholder')}
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
                 className="pl-10"
@@ -318,7 +322,7 @@ export function AdminReports() {
                   onClick={() => setSelectedFilter(filter as typeof selectedFilter)}
                   className="capitalize"
                 >
-                  {filter === 'all' ? 'All Types' : filter}
+                  {filter === 'all' ? t('reports.allTypes') : typeLabel(filter)}
                 </Button>
               ))}
             </div>
@@ -329,10 +333,10 @@ export function AdminReports() {
               onChange={(e) => setDateRange(e.target.value)}
               className={`px-3 py-2 rounded-lg border ${vigilClasses.border} ${vigilClasses.bgCard} ${vigilClasses.textPrimary} text-sm`}
             >
-              <option value="last-7-days">Last 7 Days</option>
-              <option value="last-30-days">Last 30 Days</option>
-              <option value="last-90-days">Last 90 Days</option>
-              <option value="all-time">All Time</option>
+              <option value="last-7-days">{t('reports.range7')}</option>
+              <option value="last-30-days">{t('reports.range30')}</option>
+              <option value="last-90-days">{t('reports.range90')}</option>
+              <option value="all-time">{t('reports.rangeAll')}</option>
             </select>
           </div>
         </CardContent>
@@ -352,28 +356,28 @@ export function AdminReports() {
                       {report.title}
                     </h3>
                     <Badge className={getTypeColor(report.type)}>
-                      {report.type}
+                      {typeLabel(report.type)}
                     </Badge>
                     <Badge className={getStatusColor(report.status)}>
-                      {report.status}
+                      {statusLabel(report.status)}
                     </Badge>
                   </div>
 
                   <div className="grid grid-cols-2 md:grid-cols-4 gap-3 mt-3">
                     <div>
-                      <p className={`text-xs ${vigilClasses.textMuted}`}>Report ID</p>
+                      <p className={`text-xs ${vigilClasses.textMuted}`}>{t('reports.colId')}</p>
                       <p className={`text-sm font-mono ${vigilClasses.textSecondary}`}>{report.id}</p>
                     </div>
                     <div>
-                      <p className={`text-xs ${vigilClasses.textMuted}`}>Generated By</p>
+                      <p className={`text-xs ${vigilClasses.textMuted}`}>{t('reports.colGeneratedBy')}</p>
                       <p className={`text-sm ${vigilClasses.textSecondary}`}>{report.generatedBy}</p>
                     </div>
                     <div>
-                      <p className={`text-xs ${vigilClasses.textMuted}`}>Date</p>
+                      <p className={`text-xs ${vigilClasses.textMuted}`}>{t('reports.colDate')}</p>
                       <p className={`text-sm ${vigilClasses.textSecondary}`}>{report.generatedDate}</p>
                     </div>
                     <div>
-                      <p className={`text-xs ${vigilClasses.textMuted}`}>File Size</p>
+                      <p className={`text-xs ${vigilClasses.textMuted}`}>{t('reports.colSize')}</p>
                       <p className={`text-sm ${vigilClasses.textSecondary}`}>{report.size}</p>
                     </div>
                   </div>
@@ -382,13 +386,13 @@ export function AdminReports() {
                     <div className="flex items-center gap-1.5">
                       <AlertCircle className="w-4 h-4 text-red-400" />
                       <span className={`text-xs ${vigilClasses.textMuted}`}>
-                        {report.incidentsCount || 0} incidents
+                        {t('reports.incidentsCount', { count: report.incidentsCount || 0 })}
                       </span>
                     </div>
                     <div className="flex items-center gap-1.5">
                       <Camera className="w-4 h-4 text-cyan-400" />
                       <span className={`text-xs ${vigilClasses.textMuted}`}>
-                        {report.camerasCount || 0} cameras
+                        {t('reports.camerasCount', { count: report.camerasCount || 0 })}
                       </span>
                     </div>
                   </div>
@@ -403,7 +407,7 @@ export function AdminReports() {
                     onClick={() => handleView(report)}
                   >
                     <Eye className="w-4 h-4 mr-1" />
-                    View
+                    {t('reports.view')}
                   </Button>
                   <Button
                     size="sm"
@@ -412,7 +416,7 @@ export function AdminReports() {
                     onClick={() => handleDownload(report)}
                   >
                     <Download className="w-4 h-4 mr-1" />
-                    Download
+                    {t('reports.download')}
                   </Button>
                   <Button
                     size="sm"
@@ -421,7 +425,7 @@ export function AdminReports() {
                     onClick={() => handleDeleteReport(report.id)}
                   >
                     <Trash2 className="w-4 h-4 mr-1" />
-                    Delete
+                    {t('common.delete')}
                   </Button>
                 </div>
               </div>
@@ -433,7 +437,7 @@ export function AdminReports() {
       {isLoading && (
         <Card className={vigilClasses.card}>
           <CardContent className="p-4 text-center">
-            <p className={vigilClasses.textMuted}>Loading reports from backend...</p>
+            <p className={vigilClasses.textMuted}>{t('reports.loading')}</p>
           </CardContent>
         </Card>
       )}
@@ -442,9 +446,9 @@ export function AdminReports() {
         <Card className={vigilClasses.card}>
           <CardContent className="p-12 text-center">
             <FileText className="w-16 h-16 mx-auto text-gray-400 mb-4" />
-            <p className={`text-lg ${vigilClasses.textSecondary}`}>No reports found</p>
+            <p className={`text-lg ${vigilClasses.textSecondary}`}>{t('reports.none')}</p>
             <p className={vigilClasses.textMuted}>
-              Try adjusting your search or filter criteria
+              {t('reports.noneHint')}
             </p>
           </CardContent>
         </Card>

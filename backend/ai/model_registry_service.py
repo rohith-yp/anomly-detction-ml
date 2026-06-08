@@ -8,15 +8,19 @@ from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
-from sqlalchemy.exc import OperationalError
+from sqlalchemy.exc import IntegrityError, OperationalError
 
 from backend.config import (
     BENCHMARKS_DIR,
     CRASH_CAMERAS,
+    CRASH_GATE_REQUIRE_PROFILE,
+    CRASH_HEADLINE_MIN_CONFIDENCE,
     CRASH_INPUT_SIZE,
     CRASH_SAMPLE_FRAMES,
+    DETECTOR_TASK_PRIORITY,
     PEOPLE_COUNT_CAMERAS,
     PEOPLE_COUNT_SAMPLE_EVERY,
+    SINGLE_INCIDENT_PER_CLIP,
     VIOLENCE_CAMERAS,
 )
 from backend.db import Camera, ModelRegistry, get_session
@@ -269,17 +273,27 @@ class ModelRegistryService:
         Session = get_session()
         try:
             with Session() as session:
-                existing = {
-                    row.id: row
-                    for row in session.scalars(select(ModelRegistry)).all()
-                }
+                all_rows = session.scalars(select(ModelRegistry)).all()
+                existing = {row.id: row for row in all_rows}
+                # `task` is UNIQUE, so also index by task: a row with the same
+                # task but a different id (e.g. a model-swap migration left the
+                # previous version's id) must be UPDATED in place, never inserted
+                # again — inserting would trip the UNIQUE(task) constraint and
+                # crash boot. Keeping this idempotent by task makes re-seeding
+                # safe across migrations and repeated boots.
+                existing_by_task = {}
+                for row in all_rows:
+                    existing_by_task.setdefault(row.task, row)
                 dirty = False
                 for row_data in default_model_rows(repo_root=self.project_root):
-                    row = existing.get(row_data["id"])
+                    row = existing.get(row_data["id"]) or existing_by_task.get(row_data["task"])
                     if row is None:
                         session.add(ModelRegistry(**row_data))
                         dirty = True
                         continue
+                    # Matched by id or task. Don't touch the primary key here:
+                    # incidents.model_registry_id is an FK to it, and a proper id
+                    # swap is handled by the dedicated model-swap migrations.
 
                     preserve_enabled = bool(row.enabled)
                     row.name = row_data["name"]
@@ -297,7 +311,15 @@ class ModelRegistryService:
                     dirty = True
 
                 if dirty:
-                    session.commit()
+                    try:
+                        session.commit()
+                    except IntegrityError:
+                        # The rows already exist (seeded by another boot/
+                        # connection, or a stale read missed them). "ensure" is
+                        # idempotent by contract, so a UNIQUE(task) clash means
+                        # the registry is already populated — roll back and treat
+                        # it as success rather than crashing startup.
+                        session.rollback()
         except OperationalError:
             return
 
@@ -455,9 +477,6 @@ class ModelRegistryService:
             secondary_task = "crash" if primary_task == "violence" else "violence"
             secondary = self.infer_task(secondary_task, video_path, source="secondary")
             candidates.append(secondary)
-            if secondary["success"] and secondary["is_incident"]:
-                if (not primary["is_incident"]) or secondary["confidence"] >= primary["confidence"]:
-                    primary = secondary
 
         # Fire only runs when no single task is pinned AND the camera profile
         # allows it. A "violence" profile (or only_task="violence") never pays
@@ -466,15 +485,59 @@ class ModelRegistryService:
         if fire_allowed and self.is_task_enabled("fire"):
             fire = self.infer_task("fire", video_path, source="parallel")
             candidates.append(fire)
-            if fire["success"] and fire["is_incident"]:
-                if (not primary["is_incident"]) or fire["confidence"] >= primary["confidence"]:
-                    primary = fire
 
-        incident_candidates = [
-            candidate
-            for candidate in candidates
-            if candidate.get("success") and candidate.get("is_incident")
-        ]
+        # Headline selection. Do NOT compare raw confidences across detectors —
+        # the violence/crash/fire models are independently trained and not
+        # calibrated against each other (the crash model emits ~0.9 on fight
+        # footage, which used to outscore violence's ~0.59 and mislabel violence
+        # clips as crash). Pick the headline incident by task priority, using
+        # confidence only to break ties within the same priority tier. When no
+        # detector fired we keep the originally selected primary's normal/none
+        # verdict.
+        fired = [c for c in candidates if c.get("success") and c.get("is_incident")]
+
+        # Hard gate on the miscalibrated crash detector (see config notes). Drop
+        # crash incidents unless crash is genuinely expected on this source and
+        # nothing else (violence) explains the clip. This stops crash from
+        # firing phantom incidents on ordinary violence/motion footage on
+        # non-crash cameras.
+        if fired:
+            crash_explicit = only_task == "crash"
+            crash_profile = (
+                crash_explicit
+                or profile == "crash"
+                or (camera_id in CRASH_CAMERAS)
+            )
+            violence_fired = any(c.get("task") == "violence" for c in fired)
+
+            def _crash_allowed(candidate: dict) -> bool:
+                if candidate.get("task") != "crash":
+                    return True
+                if violence_fired:
+                    return False
+                if CRASH_GATE_REQUIRE_PROFILE and not crash_profile:
+                    return False
+                return float(candidate.get("confidence") or 0.0) >= CRASH_HEADLINE_MIN_CONFIDENCE
+
+            fired = [c for c in fired if _crash_allowed(c)]
+
+        if fired:
+            primary = max(
+                fired,
+                key=lambda c: (
+                    DETECTOR_TASK_PRIORITY.get(c.get("task"), 0),
+                    float(c.get("confidence") or 0.0),
+                ),
+            )
+
+        # By default emit a single incident per clip (the headline), so a
+        # violence clip never also files a phantom crash incident from the
+        # over-eager crash model. Set SINGLE_INCIDENT_PER_CLIP=0 to record every
+        # detector that crossed its own threshold as a separate candidate.
+        if fired and SINGLE_INCIDENT_PER_CLIP:
+            incident_candidates = [primary]
+        else:
+            incident_candidates = fired
 
         result = {
             "event": primary["event"],
@@ -486,7 +549,11 @@ class ModelRegistryService:
             "timestamp": primary["timestamp"],
             "threshold": primary["threshold"],
             "success": primary["success"],
-            "is_incident": bool(primary["is_incident"] or incident_candidates),
+            # Reflect the gated decision: an incident is raised only when a
+            # candidate survived gating/arbitration above. A raw crash detection
+            # that the hard gate dropped must NOT count as an incident here, or
+            # the route layer would re-persist it from the headline.
+            "is_incident": bool(incident_candidates),
             "task": primary["task"],
             "health_state": primary["health_state"],
             "artifact_path": primary["artifact_path"],

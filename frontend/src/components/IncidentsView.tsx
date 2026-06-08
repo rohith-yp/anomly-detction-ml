@@ -29,6 +29,7 @@ import { exportIncidentsToCSV, exportIncidentsToPDF } from '../utils/exportUtils
 import { toast } from 'sonner';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
 import { apiFetch } from '../utils/api';
+import { useI18n } from '../i18n/I18nProvider';
 
 import type { Incident } from '../hooks/useRealtimeIncidents';
 
@@ -55,10 +56,12 @@ export function IncidentsView({
   onDismissAll,
   soundEnabled,
   onToggleSound,
-  title = "Incidents",
+  title,
   onSelfDispatch,
   onDispatch,
 }: IncidentsViewProps) {
+  const { t } = useI18n();
+  const resolvedTitle = title ?? t('incidents.title');
   const [filter, setFilter] = useState<'all' | 'active' | 'resolved'>('active');
   const [searchQuery, setSearchQuery] = useState('');
   const [showAdvancedFilters, setShowAdvancedFilters] = useState(false);
@@ -66,7 +69,7 @@ export function IncidentsView({
   const [responders, setResponders] = useState<Array<{ id: string; name: string; role: string; status: string; phone?: string }>>([]);
   const openStatuses = ['detected', 'active', 'acknowledged', 'dispatched'];
   const dispatchUnavailableReason = responders.length === 0
-    ? 'Dispatch needs an active officer or security user. Add one in Users first.'
+    ? t('incidents.dispatchUnavailable')
     : '';
 
   // Only use real incidents from props; never show mock/demo data
@@ -107,7 +110,7 @@ export function IncidentsView({
     const officer = responders.find((person) => person.id === selectedOfficer);
     if (officer) {
       onDispatch?.(incidentToDispatch, officer.id);
-      toast.success(`Dispatched ${officer.name} to incident ${incidentToDispatch}`);
+      toast.success(t('incidents.dispatchedToast', { name: officer.name, id: incidentToDispatch }));
     }
     setDispatchModalOpen(false);
     setIncidentToDispatch(null);
@@ -149,12 +152,12 @@ export function IncidentsView({
   };
 
   const getStatusLabel = (status: string) => {
-    if (status === 'detected') return 'Detected';
-    if (status === 'active') return 'Active';
-    if (status === 'acknowledged') return 'Acknowledged';
-    if (status === 'dispatched') return 'Dispatched';
-    if (status === 'resolved') return 'Resolved';
-    if (status === 'rejected') return 'Rejected';
+    if (status === 'detected') return t('incidents.detected');
+    if (status === 'active') return t('incidents.active');
+    if (status === 'acknowledged') return t('incidents.acknowledged');
+    if (status === 'dispatched') return t('incidents.dispatched');
+    if (status === 'resolved') return t('incidents.resolved');
+    if (status === 'rejected') return t('incidents.rejected');
     return status;
   };
 
@@ -188,18 +191,18 @@ export function IncidentsView({
   const handleExportCSV = () => {
     try {
       exportIncidentsToCSV(filteredIncidents.map(buildExportRow) as any);
-      toast.success('Incidents exported to CSV successfully');
+      toast.success(t('incidents.exportCsvOk'));
     } catch {
-      toast.error('Failed to export CSV');
+      toast.error(t('incidents.exportCsvFail'));
     }
   };
 
   const handleExportPDF = () => {
     try {
       exportIncidentsToPDF(filteredIncidents.map(buildExportRow) as any);
-      toast.success('Incidents exported to PDF successfully');
+      toast.success(t('incidents.exportPdfOk'));
     } catch {
-      toast.error('Failed to export PDF');
+      toast.error(t('incidents.exportPdfFail'));
     }
   };
 
@@ -209,16 +212,16 @@ export function IncidentsView({
       <Dialog open={dispatchModalOpen} onOpenChange={(open: boolean) => !open && setDispatchModalOpen(false)}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Dispatch Security Personnel</DialogTitle>
+            <DialogTitle>{t('incidents.dispatchTitle')}</DialogTitle>
             <DialogDescription>
-              Select an available security officer to respond to Incident {incidentToDispatch}.
+              {t('incidents.dispatchDesc', { id: incidentToDispatch ?? '' })}
             </DialogDescription>
           </DialogHeader>
           <div className="py-4">
-            <label className="text-sm font-medium mb-2 block">Available Officers</label>
+            <label className="text-sm font-medium mb-2 block">{t('incidents.availableOfficers')}</label>
             <Select value={selectedOfficer} onValueChange={setSelectedOfficer}>
               <SelectTrigger disabled={responders.length === 0}>
-                <SelectValue placeholder={responders.length === 0 ? 'No responders available' : 'Select responder'} />
+                <SelectValue placeholder={responders.length === 0 ? t('incidents.noResponders') : t('incidents.selectResponder')} />
               </SelectTrigger>
               <SelectContent>
                 {responders.map((officer) => (
@@ -240,9 +243,9 @@ export function IncidentsView({
             )}
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={() => setDispatchModalOpen(false)}>Cancel</Button>
+            <Button variant="outline" onClick={() => setDispatchModalOpen(false)}>{t('common.cancel')}</Button>
             <Button onClick={handleConfirmDispatch} disabled={!selectedOfficer} className="bg-blue-600 hover:bg-blue-700 text-white">
-              Confirm Dispatch
+              {t('incidents.confirmDispatch')}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -250,7 +253,7 @@ export function IncidentsView({
       {/* Incidents Tab Header */}
       <div className="flex items-center gap-2">
         <AlertCircle className="w-7 h-7 text-blue-600 dark:text-blue-400" />
-        <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+        <h1 className="text-2xl font-bold tracking-tight">{resolvedTitle}</h1>
       </div>
 
       {/* Header with Stats */}
@@ -259,10 +262,10 @@ export function IncidentsView({
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className={`text-sm ${vigilClasses.textMuted}`}>Active Incidents</p>
+                <p className={`text-sm ${vigilClasses.textMuted}`}>{t('incidents.activeIncidents')}</p>
                 <div className="flex items-baseline gap-2 mt-1">
                   <p className="text-3xl text-red-400">{Math.min(filteredIncidents.length, 50)}</p>
-                  <p className="text-sm text-muted-foreground">/ {activeCount} total</p>
+                  <p className="text-sm text-muted-foreground">{t('incidents.ofTotal', { count: activeCount })}</p>
                 </div>
               </div>
               <div className="w-12 h-12 bg-red-500/20 rounded-full flex items-center justify-center">
@@ -276,7 +279,7 @@ export function IncidentsView({
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className={`text-sm ${vigilClasses.textMuted}`}>Resolved Incidents</p>
+                <p className={`text-sm ${vigilClasses.textMuted}`}>{t('incidents.resolvedIncidents')}</p>
                 <p className="text-3xl text-green-400 mt-1">{resolvedCount}</p>
               </div>
               <div className="w-12 h-12 bg-green-500/20 rounded-full flex items-center justify-center">
@@ -290,7 +293,7 @@ export function IncidentsView({
           <CardContent className="p-4">
             <div className="flex items-center justify-between">
               <div>
-                <p className={`text-sm ${vigilClasses.textMuted}`}>Rejected Incidents</p>
+                <p className={`text-sm ${vigilClasses.textMuted}`}>{t('incidents.rejectedIncidents')}</p>
                 <p className="text-3xl text-slate-300 dark:text-slate-200 mt-1">{rejectedCount}</p>
               </div>
               <div className="w-12 h-12 bg-slate-500/20 rounded-full flex items-center justify-center">
@@ -312,7 +315,7 @@ export function IncidentsView({
                   size="sm"
                   onClick={() => setFilter('all')}
                 >
-                  All ({incidents.length})
+                  {t('incidents.filterAll', { count: incidents.length })}
                 </Button>
                 <Button
                   variant={filter === 'active' ? 'default' : 'outline'}
@@ -320,7 +323,7 @@ export function IncidentsView({
                   onClick={() => setFilter('active')}
                   className={filter === 'active' ? 'bg-red-600 hover:bg-red-700' : ''}
                 >
-                  Active ({activeCount > 50 ? '50+' : activeCount})
+                  {t('incidents.filterActive', { count: activeCount > 50 ? '50+' : activeCount })}
                 </Button>
                 <Button
                   variant={filter === 'resolved' ? 'default' : 'outline'}
@@ -328,7 +331,7 @@ export function IncidentsView({
                   onClick={() => setFilter('resolved')}
                   className={filter === 'resolved' ? 'bg-green-600 hover:bg-green-700' : ''}
                 >
-                  Closed ({resolvedCount + rejectedCount})
+                  {t('incidents.filterClosed', { count: resolvedCount + rejectedCount })}
                 </Button>
               </div>
 
@@ -336,7 +339,7 @@ export function IncidentsView({
                 <div className="relative w-64">
                   <Search className="absolute left-2.5 top-1/2 -translate-y-1/2 w-4 h-4 text-gray-500" />
                   <Input
-                    placeholder="Search ID, location, type..."
+                    placeholder={t('incidents.searchPlaceholder')}
                     value={searchQuery}
                     onChange={(e) => setSearchQuery(e.target.value)}
                     className="pl-8 h-9 bg-background/50"
@@ -349,7 +352,7 @@ export function IncidentsView({
                   className={showAdvancedFilters ? "bg-blue-600" : ""}
                 >
                   <Filter className="w-4 h-4 mr-2" />
-                  Filter
+                  {t('common.filter')}
                 </Button>
                 <Button variant="outline" size="sm" onClick={handleExportCSV}>
                   <Download className="w-4 h-4 mr-2" />
@@ -367,7 +370,7 @@ export function IncidentsView({
                     className="text-red-500 border-red-200 hover:bg-red-50 dark:border-red-900/30 dark:hover:bg-red-950/20"
                   >
                     <XCircle className="w-4 h-4 mr-2" />
-                    Dismiss All
+                    {t('incidents.dismissAll')}
                   </Button>
                 )}
                 {onToggleSound && (
@@ -393,7 +396,7 @@ export function IncidentsView({
                   className="pt-2 border-t border-gray-100 dark:border-gray-800"
                 >
                   <div className="flex items-center gap-4">
-                    <span className="text-sm font-medium text-muted-foreground">Severity:</span>
+                    <span className="text-sm font-medium text-muted-foreground">{t('severity.label')}:</span>
                     <div className="flex gap-2">
                       {['all', 'critical', 'high', 'medium', 'low'].map((sev) => (
                         <Button
@@ -403,7 +406,7 @@ export function IncidentsView({
                           onClick={() => setSeverityFilter(sev as any)}
                           className="capitalize h-7 text-xs"
                         >
-                          {sev}
+                          {t(`severity.${sev}`)}
                         </Button>
                       ))}
                     </div>
@@ -422,11 +425,9 @@ export function IncidentsView({
             <Card className={vigilClasses.card}>
               <CardContent className="p-12 text-center text-muted-foreground">
                 <AlertCircle className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p className="text-lg font-medium">No incidents yet</p>
+                <p className="text-lg font-medium">{t('incidents.emptyTitle')}</p>
                 <p className="text-sm">
-                  Trigger the live demo from the Live view, or open the demo
-                  library to fire a bundled clip — incidents will appear here in
-                  real time.
+                  {t('incidents.emptyDesc')}
                 </p>
               </CardContent>
             </Card>
@@ -434,10 +435,10 @@ export function IncidentsView({
             <Card className={vigilClasses.card}>
               <CardContent className="p-12 text-center text-muted-foreground">
                 <Search className="w-12 h-12 mx-auto mb-4 opacity-50" />
-                <p className="text-lg font-medium">No incidents matched your search</p>
-                <p className="text-sm">Try adjusting your filters or search query</p>
+                <p className="text-lg font-medium">{t('incidents.noMatchTitle')}</p>
+                <p className="text-sm">{t('incidents.noMatchDesc')}</p>
                 <Button variant="link" onClick={() => { setSearchQuery(''); setFilter('all'); setSeverityFilter('all'); }}>
-                  Clear all filters
+                  {t('common.clearFilters')}
                 </Button>
               </CardContent>
             </Card>
@@ -494,7 +495,7 @@ export function IncidentsView({
                           <div className="flex items-center gap-2 flex-wrap mb-2">
                             <h3 className={`font-mono ${vigilClasses.textPrimary}`}>{incident.id}</h3>
                             <Badge className={getSeverityColor(incident.severity)}>
-                              {incident.severity.toUpperCase()}
+                              {t(`severity.${incident.severity}`)}
                             </Badge>
                             <Badge
                               className={getStatusBadgeClass(incident.status)}
@@ -504,18 +505,18 @@ export function IncidentsView({
                               {incident.status === 'rejected' && <XCircle className="w-3 h-3 mr-1" />}
                               {incident.status === 'dispatched' && <UserCheck className="w-3 h-3 mr-1" />}
                               {incident.status === 'acknowledged' && <UserCheck className="w-3 h-3 mr-1" />}
-                              {getStatusLabel(incident.status).toUpperCase()}
+                              {getStatusLabel(incident.status)}
                             </Badge>
                             {incident.status === 'dispatched' && (
                               <Badge className="bg-blue-600 text-white border-blue-500 flex items-center gap-1 shadow-lg ml-2">
                                 <UserCheck className="w-3 h-3" />
-                                {incident.assigned_security ? `On Route: ${incident.assigned_security}` : 'Dispatched'}
+                                {incident.assigned_security ? t('incidents.onRoute', { name: incident.assigned_security }) : t('incidents.dispatched')}
                               </Badge>
                             )}
                             {incident.status === 'acknowledged' && (
                               <Badge className="bg-purple-600 text-white border-purple-500 flex items-center gap-1 shadow-lg ml-2">
                                 <UserCheck className="w-3 h-3" />
-                                {incident.ack_by ? `Ack: ${incident.ack_by}` : 'Acknowledged'}
+                                {incident.ack_by ? t('incidents.ackShort', { name: incident.ack_by }) : t('incidents.acknowledged')}
                               </Badge>
                             )}
                           </div>
@@ -538,14 +539,14 @@ export function IncidentsView({
                             {violencePeopleCount > 0 && (
                               <div className="flex items-center gap-1">
                                 <Users className="w-4 h-4" />
-                                <span>YOLO: {violencePeopleCount} {violencePeopleCount === 1 ? 'person' : 'people'}</span>
+                                <span>{t('incidents.yoloCount', { count: violencePeopleCount, noun: violencePeopleCount === 1 ? t('incidents.person') : t('incidents.people') })}</span>
                               </div>
                             )}
                           </div>
 
                           <div className="mt-2">
                             <div className="flex items-center gap-2">
-                              <span className={`text-xs ${vigilClasses.textMuted}`}>AI Confidence:</span>
+                              <span className={`text-xs ${vigilClasses.textMuted}`}>{t('incidents.aiConfidence')}:</span>
                               <div className="flex-1 max-w-xs h-1.5 bg-gray-200 dark:bg-gray-800 rounded-full overflow-hidden">
                                 <div
                                   className={`h-full ${incident.confidence > 90
@@ -568,17 +569,17 @@ export function IncidentsView({
                         {/* No video preview/thumbnail shown here */}
                         <Button size="sm" className="bg-cyan-600 hover:bg-cyan-700" onClick={() => onIncidentClick?.(incident.id)}>
                           <Maximize2 className="w-3 h-3 mr-1" />
-                          Full Screen
+                          {t('common.fullScreen')}
                         </Button>
                         {openStatuses.includes(incident.status) && role !== 'security' && (
                           <>
                             <Button size="sm" variant="outline" className="border-green-600 text-green-400 hover:bg-green-950/30" onClick={() => onResolve?.(incident.id)}>
                               <CheckCircle className="w-3 h-3 mr-1" />
-                              Resolve
+                              {t('common.resolve')}
                             </Button>
                             <Button size="sm" variant="outline" className="border-red-600 text-red-400 hover:bg-red-950/30" onClick={() => onDismiss?.(incident.id)}>
                               <XCircle className="w-3 h-3 mr-1" />
-                              Reject
+                              {t('common.reject')}
                             </Button>
                           </>
                         )}
@@ -592,7 +593,7 @@ export function IncidentsView({
                                 onClick={() => onSelfDispatch?.(incident.id)}
                               >
                                 <UserCheck className="w-3.5 h-3.5 mr-2" />
-                                Acknowledge
+                                {t('common.acknowledge')}
                               </Button>
                             )}
                             {(role === 'admin' || role === 'officer') && (
@@ -604,19 +605,19 @@ export function IncidentsView({
                                 title={dispatchUnavailableReason || 'Dispatch incident'}
                               >
                                 <UserPlus className="w-3.5 h-3.5 mr-2" />
-                                Dispatch
+                                {t('common.dispatch')}
                               </Button>
                             )}
                           </div>
                         )}
                         {incident.status === 'dispatched' && incident.assigned_security && (
                           <div className="text-xs px-2 py-1 rounded w-full text-center font-medium text-black bg-blue-200 border border-blue-300 dark:text-blue-300 dark:bg-blue-950/50 dark:border-blue-500/30">
-                            Officer {incident.assigned_security}
+                            {t('incidents.officerLabel', { name: incident.assigned_security })}
                           </div>
                         )}
                         {incident.status === 'acknowledged' && incident.ack_by && (
                           <div className="text-xs px-2 py-1 rounded w-full text-center font-medium text-black bg-purple-200 border border-purple-300 dark:text-purple-300 dark:bg-purple-950/50 dark:border-purple-500/30">
-                            Ack by {incident.ack_by}
+                            {t('incidents.ackByLabel', { name: incident.ack_by })}
                           </div>
                         )}
                       </div>

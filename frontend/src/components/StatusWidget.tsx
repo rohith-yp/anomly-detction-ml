@@ -2,8 +2,10 @@ import { useMemo, useState } from 'react';
 import { Activity, Database, Wifi, Video, ChevronUp, ChevronDown } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { useLiveStatus } from '../hooks/useLiveStatus';
+import { useI18n } from '../i18n/I18nProvider';
 
 export default function StatusWidget() {
+  const { t } = useI18n();
   const [isExpanded, setIsExpanded] = useState(false);
   const { cameraStatuses, offlineMode, systemStats, systemStatus } = useLiveStatus();
 
@@ -78,7 +80,7 @@ export default function StatusWidget() {
           <div className="flex items-center space-x-3">
             <Activity className={`w-5 h-5 ${getStatusColor()}`} />
             <div className="flex items-center space-x-2">
-              <span className="text-sm font-medium text-gray-900 dark:text-white">System Status</span>
+              <span className="text-sm font-medium text-gray-900 dark:text-white">{t('status.systemStatus')}</span>
               <div className={`w-2 h-2 rounded-full ${getStatusDot()} animate-pulse`}></div>
             </div>
           </div>
@@ -120,7 +122,7 @@ export default function StatusWidget() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <Database className="w-4 h-4 text-[var(--vigil-text-secondary)]" />
-                    <span className="text-sm text-[var(--vigil-text-secondary)]">Database</span>
+                    <span className="text-sm text-[var(--vigil-text-secondary)]">{t('status.database')}</span>
                   </div>
                   <span className={`text-sm font-medium ${status.databaseStatus === 'connected' ? 'text-green-500' : 'text-red-500'}`}>
                     {status.databaseStatus}
@@ -131,7 +133,7 @@ export default function StatusWidget() {
                 <div className="flex items-center justify-between">
                   <div className="flex items-center space-x-2">
                     <Video className="w-4 h-4 text-[var(--vigil-text-secondary)]" />
-                    <span className="text-sm text-[var(--vigil-text-secondary)]">Cameras</span>
+                    <span className="text-sm text-[var(--vigil-text-secondary)]">{t('status.cameras')}</span>
                   </div>
                   <span className="text-sm font-medium text-gray-900 dark:text-white">
                     {totalCameras > 0 ? `${activeCameras}/${totalCameras}` : '0/0'}
@@ -140,7 +142,7 @@ export default function StatusWidget() {
 
                 {/* System Uptime */}
                 <div className="flex items-center justify-between pt-2 border-t border-[var(--vigil-border)]">
-                  <span className="text-xs text-[var(--vigil-text-muted)]">Uptime</span>
+                  <span className="text-xs text-[var(--vigil-text-muted)]">{t('status.uptime')}</span>
                   <span className="text-xs font-medium text-[var(--vigil-text-secondary)]">
                     {status.systemUptime}
                   </span>

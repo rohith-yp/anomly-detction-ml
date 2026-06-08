@@ -1,10 +1,13 @@
 from __future__ import annotations
 
-from flask import Blueprint, Response, current_app, jsonify
+import hmac
+import os
+
+from flask import Blueprint, Response, current_app, jsonify, request
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from backend.api.common import get_bool, raise_api_error, require_json_object
-from backend.api.security import require_auth, require_role
+from backend.api.security import authenticate_request, extract_bearer_token, require_auth, require_role
 from backend.api.state import (
     camera_service,
     flag,
@@ -34,6 +37,18 @@ def api_health():
 
 @system_bp.route("/metrics", methods=["GET"])
 def metrics():
+    # Prometheus metrics leak operational detail (paths, volumes, error rates),
+    # so the endpoint is no longer open. Preferred access is a dedicated scrape
+    # token (METRICS_TOKEN) presented as a Bearer header or ?token=; if no token
+    # is configured, fall back to requiring an authenticated admin session.
+    # Network-level restriction at the ALB/security group is still recommended.
+    expected = (os.getenv("METRICS_TOKEN") or "").strip()
+    if expected:
+        presented = (extract_bearer_token() or "").strip()
+        if not presented or not hmac.compare_digest(presented, expected):
+            raise_api_error(401, "metrics_unauthorized", "Metrics access requires a valid token")
+    else:
+        authenticate_request({"admin"})
     return Response(generate_latest(metrics_registry()), mimetype=CONTENT_TYPE_LATEST)
 
 

@@ -454,7 +454,7 @@ export function IncidentDetailModal({
                       <div className="flex w-full flex-col gap-2 sm:flex-row lg:max-w-md">
                         <Select value={selectedResponderId} onValueChange={setSelectedResponderId}>
                           <SelectTrigger className="flex-1" disabled={isLoadingResponders || activeResponders.length === 0}>
-                            <SelectValue placeholder={isLoadingResponders ? 'Loading responders...' : 'Select responder'} />
+                            <SelectValue placeholder={isLoadingResponders ? t('incidents.loadingResponders') : t('incidents.selectResponder')} />
                           </SelectTrigger>
                           <SelectContent>
                             {activeResponders.map((responder) => (
@@ -470,7 +470,7 @@ export function IncidentDetailModal({
                           className="bg-blue-600 hover:bg-blue-700"
                         >
                           <UserPlus className="mr-2 h-4 w-4" />
-                          {isDispatching ? 'Dispatching...' : 'Dispatch'}
+                          {isDispatching ? t('incidents.dispatching') : t('common.dispatch')}
                         </Button>
                       </div>
                       <p className={`text-xs ${vigilClasses.textMuted}`}>
@@ -486,9 +486,9 @@ export function IncidentDetailModal({
         <div className="mt-6">
           <Tabs defaultValue="video" className="w-full">
             <TabsList className="grid h-12 w-full grid-cols-3">
-              <TabsTrigger value="video">Video</TabsTrigger>
-              <TabsTrigger value="details">Details</TabsTrigger>
-              <TabsTrigger value="activity">Activity</TabsTrigger>
+              <TabsTrigger value="video">{t('incidents.tabVideo')}</TabsTrigger>
+              <TabsTrigger value="details">{t('incidents.tabDetails')}</TabsTrigger>
+              <TabsTrigger value="activity">{t('incidents.tabActivity')}</TabsTrigger>
             </TabsList>
 
             <TabsContent value="video" className="mt-4 space-y-4">
@@ -657,7 +657,7 @@ export function IncidentDetailModal({
                 <Textarea
                   value={notes}
                   onChange={(event) => setNotes(event.target.value)}
-                  placeholder="Add an auditable comment for this incident..."
+                  placeholder={t('incidents.commentPlaceholder')}
                   className="min-h-[100px]"
                 />
                 <div className="mt-2 flex justify-end">

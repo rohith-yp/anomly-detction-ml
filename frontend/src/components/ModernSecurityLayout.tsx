@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback, useRef, type MouseEvent as ReactMouseEvent } from 'react';
+import { useEffect, useState, useCallback, useRef, lazy, Suspense, type MouseEvent as ReactMouseEvent } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
 import { AnimatedBackgroundBeams } from './AnimatedBackgroundBeams';
 import { Button } from './ui/button';
@@ -31,19 +31,22 @@ import { useRealtimeIncidents } from '../hooks/useRealtimeIncidents';
 import { useLiveStatus } from '../hooks/useLiveStatus';
 import { vigilClasses } from './vigil-theme';
 import { VigilLogo } from './VigilLogo';
-import { DVRCameraGrid } from './DVRCameraGrid';
-import { IncidentsView } from './IncidentsView';
-import { DispatchesView } from './DispatchesView';
-import { CameraManagement } from './CameraManagement';
-import { UserManagement } from './UserManagement';
-import { SystemHealthView } from './SystemHealthView';
-import { OfficerReports } from './OfficerReports';
-import { AdminReports } from './AdminReports';
+// Page-level views are code-split: only the active view's chunk loads, so the
+// operator app's first paint isn't blocked by charts (AdminReports), hls.js
+// (DVR/IncidentDetail) or pdf/export libs. StatusWidget stays static (small,
+// always on screen).
+const DVRCameraGrid = lazy(() => import('./DVRCameraGrid').then((m) => ({ default: m.DVRCameraGrid })));
+const IncidentsView = lazy(() => import('./IncidentsView').then((m) => ({ default: m.IncidentsView })));
+const DispatchesView = lazy(() => import('./DispatchesView').then((m) => ({ default: m.DispatchesView })));
+const CameraManagement = lazy(() => import('./CameraManagement').then((m) => ({ default: m.CameraManagement })));
+const UserManagement = lazy(() => import('./UserManagement').then((m) => ({ default: m.UserManagement })));
+const SystemHealthView = lazy(() => import('./SystemHealthView').then((m) => ({ default: m.SystemHealthView })));
+const OfficerReports = lazy(() => import('./OfficerReports').then((m) => ({ default: m.OfficerReports })));
+const AdminReports = lazy(() => import('./AdminReports').then((m) => ({ default: m.AdminReports })));
+const DemoRequestsTab = lazy(() => import('./DemoRequestsTab').then((m) => ({ default: m.DemoRequestsTab })));
+const LiveDemoPanel = lazy(() => import('./LiveDemoPanel').then((m) => ({ default: m.LiveDemoPanel })));
+const IncidentDetailModal = lazy(() => import('./IncidentDetailModal').then((m) => ({ default: m.IncidentDetailModal })));
 
-import { DemoRequestsTab } from './DemoRequestsTab';
-import { LiveDemoPanel } from './LiveDemoPanel';
-
-import { IncidentDetailModal } from './IncidentDetailModal';
 import { StatusWidget } from './StatusWidget';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
 
@@ -798,6 +801,7 @@ export function ModernSecurityLayout({
 
           {/* Main Content Area */}
           <main className="p-4 sm:p-6 overflow-y-auto max-h-[calc(100vh-140px)]">
+            <Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>}>
             {currentView === 'live' && (
               <>
                 {role === 'admin' && (
@@ -812,20 +816,20 @@ export function ModernSecurityLayout({
                           <Camera className="h-6 w-6 text-blue-400" />
                         </div>
                         <div>
-                          <div className="text-xs uppercase tracking-widest text-blue-300">
-                            Live Demo
+                          <div className="text-xs uppercase tracking-widest text-blue-700 dark:text-blue-300">
+                            {t('live.demoBadge')}
                           </div>
-                          <div className="mt-0.5 text-lg font-bold text-white">
-                            Run violence detection on your webcam — in real time
+                          <div className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
+                            {t('live.demoHeadline')}
                           </div>
-                          <div className="mt-1 text-xs text-blue-100/80">
-                            Point any camera at the screen; predictions appear in under a second.
+                          <div className="mt-1 text-xs text-slate-600 dark:text-blue-100/80">
+                            {t('live.demoSub')}
                           </div>
                         </div>
                       </div>
                       <div className="flex items-center gap-2 self-end sm:self-center">
-                        <span className="rounded-full bg-blue-500/90 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white group-hover:bg-blue-500">
-                          Launch demo
+                        <span className="rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white group-hover:bg-blue-700">
+                          {t('live.launchDemo')}
                         </span>
                       </div>
                     </div>
@@ -883,25 +887,28 @@ export function ModernSecurityLayout({
             {currentView === 'health' && (
               <SystemHealthView role={role} />
             )}
+            </Suspense>
           </main>
 
           {/* Incident Detail Modal */}
           {
             isModalOpen && selectedIncident && (
-              <IncidentDetailModal
-                incident={selectedIncident}
-                isOpen={isModalOpen}
-                onClose={handleCloseModal}
-                onResolve={handleResolve}
-                onDismiss={handleDismiss}
-                onConfirm={confirmIncident}
-                onReject={rejectIncident}
-                onAcknowledge={acknowledgeIncident}
-                onComment={commentIncident}
-                onDispatch={dispatchIncident}
-                userRole={role}
-                userName={userName}
-              />
+              <Suspense fallback={null}>
+                <IncidentDetailModal
+                  incident={selectedIncident}
+                  isOpen={isModalOpen}
+                  onClose={handleCloseModal}
+                  onResolve={handleResolve}
+                  onDismiss={handleDismiss}
+                  onConfirm={confirmIncident}
+                  onReject={rejectIncident}
+                  onAcknowledge={acknowledgeIncident}
+                  onComment={commentIncident}
+                  onDispatch={dispatchIncident}
+                  userRole={role}
+                  userName={userName}
+                />
+              </Suspense>
             )
           }
 

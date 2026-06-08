@@ -163,7 +163,7 @@ export function Hero({ theme, onBookDemo }: HeroProps) {
             className="flex flex-wrap justify-center gap-8 mb-12"
           >
             {[
-              { value: '95%+', label: t('landing.hero.statAccuracy') },
+              { value: '90%+', label: t('landing.hero.statAccuracy') },
               { value: '<1s', label: t('landing.hero.statResponse') },
               { value: '24/7', label: t('landing.hero.statMonitoring') }
             ].map((stat, index) => (

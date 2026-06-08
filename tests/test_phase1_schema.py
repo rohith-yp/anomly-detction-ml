@@ -214,7 +214,7 @@ def test_fresh_db_upgrade_creates_phase1_schema(tmp_path, monkeypatch):
     }.issubset(tables)
 
     version = cur.execute("SELECT version_num FROM alembic_version").fetchone()[0]
-    assert version == "20260518_14"
+    assert version == "20260607_15"
     assert cur.execute("SELECT COUNT(*) FROM cameras").fetchone()[0] >= 12
     assert cur.execute("SELECT COUNT(*) FROM stream_sources").fetchone()[0] >= 12
     assert cur.execute("SELECT COUNT(*) FROM model_registry").fetchone()[0] >= 3

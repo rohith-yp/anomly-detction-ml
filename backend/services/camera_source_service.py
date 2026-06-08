@@ -1143,20 +1143,41 @@ class CameraSourceService:
         ]
 
     def resolve_served_media(self, requested_path: str) -> Path | None:
+        """Resolve a public media URL to a file on disk, safely.
+
+        SECURITY: the previous implementation accepted any file under
+        ``project_root``, which let ``/api/media/backend/config.py`` (and any
+        other source file) be downloaded without authentication. We now resolve
+        the request flexibly but only ever return files that land inside an
+        explicit allowlist of MEDIA directories — never arbitrary project files.
+        """
         clean = (requested_path or "").replace("\\", "/").lstrip("/")
-        for base in (self.media_root, self.project_root, self.legacy_video_dir):
-            if base == self.project_root:
-                candidate_roots = [self.project_root, self.video_dir]
-            else:
-                candidate_roots = [base]
-            for candidate_root in candidate_roots:
-                candidate = (candidate_root / clean).resolve()
+        if not clean:
+            return None
+
+        # The only directories that may be served. Bundled demo clips live under
+        # backend/data/retraining (referenced by /api/media/backend/data/...),
+        # everything else under the media root or the legacy Videos dir.
+        allowed_roots = [
+            self.media_root.resolve(),
+            self.legacy_video_dir.resolve(),
+            self.video_dir.resolve(),
+            (self.project_root / "backend" / "data" / "retraining").resolve(),
+        ]
+
+        # Bases used only to interpret a relative request path; the security
+        # decision is whether the RESOLVED file lands in an allowlisted root.
+        bases = (self.media_root, self.project_root, self.legacy_video_dir, self.video_dir)
+        for base in bases:
+            candidate = (base / clean).resolve()
+            if not (candidate.exists() and candidate.is_file()):
+                continue
+            for root in allowed_roots:
                 try:
-                    candidate.relative_to(candidate_root.resolve())
+                    candidate.relative_to(root)
                 except ValueError:
                     continue
-                if candidate.exists() and candidate.is_file():
-                    return candidate
+                return candidate
         return None
 
     def resolve_video_path(self, requested_video: str, camera_id: str) -> str | None:

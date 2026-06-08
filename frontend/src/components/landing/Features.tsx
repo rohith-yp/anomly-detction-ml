@@ -1,5 +1,5 @@
 import { motion, useScroll, useTransform } from 'motion/react';
-import { Car, Shield, Users } from 'lucide-react';
+import { Car, Shield, Users, Flame } from 'lucide-react';
 import { ImageWithFallback } from './figma/ImageWithFallback';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -27,7 +27,7 @@ export function Features({ theme }: FeaturesProps) {
         t('landing.features.accident.benefit4'),
       ],
       image: 'https://images.unsplash.com/photo-1673187139211-1e7ec3dd60ec?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxjYXIlMjBhY2NpZGVudCUyMG1pbm9yJTIwY29sbGlzaW9ufGVufDF8fHx8MTc2ODM5NTE3NXww&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-      stat: '95.8%',
+      stat: '89%',
       statLabel: t('landing.features.accuracyRate'),
     },
     {
@@ -42,7 +42,7 @@ export function Features({ theme }: FeaturesProps) {
         t('landing.features.violence.benefit4'),
       ],
       image: 'https://images.unsplash.com/photo-1591073214788-90028ecf6798?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwZW9wbGUlMjBmaWdodGluZyUyMGNvbmZyb250YXRpb24lMjBzZWN1cml0eXxlbnwxfHx8fDE3NjgzOTU0MDd8MA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-      stat: '96.2%',
+      stat: '93%',
       statLabel: t('landing.features.accuracyRate'),
     },
     {
@@ -57,7 +57,22 @@ export function Features({ theme }: FeaturesProps) {
         t('landing.features.people.benefit4'),
       ],
       image: 'https://images.unsplash.com/photo-1698487346343-073614df5ac4?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&ixid=M3w3Nzg4Nzd8MHwxfHNlYXJjaHwxfHxwZW9wbGUlMjB3YWxraW5nJTIwZGV0ZWN0aW9uJTIwY291bnRpbmd8ZW58MXx8fHwxNzY4Mzk1MzQ0fDA&ixlib=rb-4.1.0&q=80&w=1080&utm_source=figma&utm_medium=referral',
-      stat: '97.1%',
+      stat: '94%',
+      statLabel: t('landing.features.accuracyRate'),
+    },
+    {
+      icon: Flame,
+      title: t('landing.features.fire.title'),
+      tagline: t('landing.features.fire.tagline'),
+      description: t('landing.features.fire.description'),
+      benefits: [
+        t('landing.features.fire.benefit1'),
+        t('landing.features.fire.benefit2'),
+        t('landing.features.fire.benefit3'),
+        t('landing.features.fire.benefit4'),
+      ],
+      image: 'https://images.unsplash.com/photo-1542273917363-3b1817f69a2d?crop=entropy&cs=tinysrgb&fit=max&fm=jpg&q=80&w=1080',
+      stat: '91%',
       statLabel: t('landing.features.accuracyRate'),
     },
   ];

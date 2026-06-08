@@ -1,6 +1,8 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, type VideoHTMLAttributes } from 'react';
 import Hls from 'hls.js';
 
+import { appendMediaToken, getAuthToken } from '../utils/api';
+
 type VideoProps = VideoHTMLAttributes<HTMLVideoElement>;
 
 function isHlsSource(src?: string | null): boolean {
@@ -28,8 +30,11 @@ export const HlsVideoPlayer = forwardRef<HTMLVideoElement, VideoProps>(function 
       return;
     }
 
+    // Media endpoints require auth; attach the token for tag-based playback.
+    const tokenizedSrc = appendMediaToken(src);
+
     if (!isHlsSource(src)) {
-      video.src = src;
+      video.src = tokenizedSrc;
       if (autoPlay) {
         void video.play().catch(() => undefined);
       }
@@ -37,7 +42,9 @@ export const HlsVideoPlayer = forwardRef<HTMLVideoElement, VideoProps>(function 
     }
 
     if (video.canPlayType('application/vnd.apple.mpegurl')) {
-      video.src = src;
+      // Native HLS (Safari): the playlist carries the token; relative segment
+      // requests cannot, so server-HLS on Safari may need a same-origin deploy.
+      video.src = tokenizedSrc;
       if (autoPlay) {
         void video.play().catch(() => undefined);
       }
@@ -45,13 +52,20 @@ export const HlsVideoPlayer = forwardRef<HTMLVideoElement, VideoProps>(function 
     }
 
     if (!Hls.isSupported()) {
-      video.src = src;
+      video.src = tokenizedSrc;
       return;
     }
 
+    const authToken = getAuthToken();
     const hls = new Hls({
       enableWorker: true,
       lowLatencyMode: true,
+      // HLS.js fetches the playlist AND each segment via XHR; setting the bearer
+      // header here authenticates every request, including relative segment
+      // URLs that would otherwise drop a ?token= query param.
+      xhrSetup: (xhr: XMLHttpRequest) => {
+        if (authToken) xhr.setRequestHeader('Authorization', `Bearer ${authToken}`);
+      },
     });
     hls.loadSource(src);
     hls.attachMedia(video);
@@ -69,7 +83,7 @@ export const HlsVideoPlayer = forwardRef<HTMLVideoElement, VideoProps>(function 
   return (
     <video
       ref={localRef}
-      src={isHlsSource(src) ? undefined : src}
+      src={isHlsSource(src) ? undefined : appendMediaToken(src)}
       autoPlay={autoPlay}
       muted={muted}
       playsInline={playsInline}

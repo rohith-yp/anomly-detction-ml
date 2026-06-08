@@ -23,6 +23,14 @@ backend/media/uploads/
 backend/media/incidents/
 backend/__pycache__/
 
+# Real recorded footage / training data — kept in the repo for LOCAL demos but
+# NEVER baked into the deployed image (privacy + ~176MB of bloat). The AWS
+# headline demo is the live webcam path, which does not need these. To run the
+# bundled-clip demo on AWS, provide clips via the media mount / S3 instead.
+backend/media/violence/
+backend/media/crash/
+backend/data/retraining/
+
 # Tests / dev / git
 tests/
 .git/

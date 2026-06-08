@@ -1,13 +1,28 @@
 from __future__ import annotations
 
+import os
+
 from flask import Blueprint, jsonify
 
-from backend.api.common import get_string, require_json_object, raise_api_error
+from backend.api.common import client_ip, get_string, require_json_object, raise_api_error
 from backend.api.security import authenticate_request, require_role
 from backend.api.state import flag
 from backend.services.demo_service import delete_demo_request, get_demo_requests, save_demo_request, update_demo_request_status
+from backend.utils.rate_limit import check_and_record, retry_after_seconds
 
 demo_bp = Blueprint("demo_request_api", __name__)
+
+
+def _demo_booking_rate_limit() -> tuple[int, int]:
+    try:
+        limit = max(1, int((os.getenv("DEMO_BOOKING_RATE_LIMIT") or "5").strip()))
+    except (TypeError, ValueError):
+        limit = 5
+    try:
+        window = max(1, int((os.getenv("DEMO_BOOKING_RATE_WINDOW_SECONDS") or "3600").strip()))
+    except (TypeError, ValueError):
+        window = 3600
+    return limit, window
 
 
 @demo_bp.route("/api/demo-bookings", methods=["GET"])
@@ -20,6 +35,19 @@ def api_get_demo_bookings():
 def api_create_demo_booking():
     if flag("protect_demo_booking_create"):
         authenticate_request()
+    else:
+        # Public (unauthenticated) booking form — throttle per IP so it can't be
+        # used to flood the database with junk requests. (Audit fix #11.)
+        limit, window = _demo_booking_rate_limit()
+        key = f"demo_booking:ip:{client_ip()}"
+        if not check_and_record(key, limit=limit, window_seconds=window):
+            retry = retry_after_seconds(key, window_seconds=window) or window
+            raise_api_error(
+                429,
+                "demo_booking_rate_limited",
+                f"Too many booking requests. Retry after {retry}s.",
+                {"retry_after_seconds": retry},
+            )
 
     data = require_json_object()
     payload = {

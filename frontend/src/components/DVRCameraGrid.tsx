@@ -26,6 +26,7 @@ import { HlsVideoPlayer } from './HlsVideoPlayer';
 import { downloadVideoClip, captureScreenshot } from '../utils/exportUtils';
 import { useLiveStatus } from '../hooks/useLiveStatus';
 import { isAlertIncident } from '../utils/incidentMeta';
+import { useI18n } from '../i18n/I18nProvider';
 
 interface DVRCameraGridProps {
   role: 'admin' | 'officer' | 'security';
@@ -53,6 +54,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
   const [modalIndex, setModalIndex] = useState<number>(0);
   const [gridKey, setGridKey] = useState<number>(0);
 
+  const { t } = useI18n();
   const {
     cameraStatuses,
     systemStatus,
@@ -142,7 +144,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
       <div className="mb-2 flex flex-wrap items-center gap-2 rounded-lg bg-transparent px-2 py-1">
         <Badge className="flex items-center gap-1 bg-blue-100 px-2 py-1 text-xs font-semibold text-blue-700 border-blue-200 dark:bg-cyan-900/30 dark:border-cyan-800 dark:text-cyan-400">
           <CameraIcon className="mr-1 h-4 w-4" />
-          {cameras.length} Cameras
+          {t('live.camerasCount', { count: cameras.length })}
         </Badge>
         <Badge
           className={`flex items-center gap-1 px-2 py-1 text-xs font-semibold ${
@@ -152,7 +154,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
           }`}
         >
           <Wifi className="mr-1 h-4 w-4" />
-          {systemStatus === 'operational' ? 'System Operational' : 'System Down'}
+          {systemStatus === 'operational' ? t('live.systemOperational') : t('live.systemDown')}
         </Badge>
         <Badge
           className={`flex items-center gap-1 px-2 py-1 text-xs font-semibold ${
@@ -162,7 +164,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
           }`}
         >
           <Radio className="mr-1 h-4 w-4 animate-pulse" />
-          Polling: {isPolling ? 'ON' : 'OFF'}
+          {isPolling ? t('live.pollingOn') : t('live.pollingOff')}
         </Badge>
         <Button
           variant="ghost"
@@ -171,14 +173,14 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
             setGridKey((previous) => previous + 1);
             void refreshStatus();
           }}
-          className="h-6 px-2 text-xs text-gray-400 hover:bg-white/10 hover:text-white"
-          title="Force refresh video feed"
+          className="h-6 px-2 text-xs text-gray-500 hover:bg-black/5 hover:text-gray-900 dark:text-gray-400 dark:hover:bg-white/10 dark:hover:text-white"
+          title={t('live.refreshFeed')}
         >
           <RefreshCcw className="mr-1 h-3.5 w-3.5" />
-          Refresh Feed
+          {t('live.refreshFeed')}
         </Button>
         <span className="ml-2 whitespace-nowrap font-mono text-xs text-gray-500 dark:text-gray-400">
-          Last Update: {lastUpdate.slice(0, 19).replace('T', ' ')}
+          {t('live.lastUpdate')}: {lastUpdate.slice(0, 19).replace('T', ' ')}
         </span>
       </div>
 
@@ -280,9 +282,9 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
       {cameras.length === 0 ? (
         <div className="rounded-lg border-2 border-gray-800 bg-black/40 p-10 text-center">
           <Camera className="mx-auto h-12 w-12 text-cyan-500/40" />
-          <p className="mt-4 text-lg font-semibold text-white">No cameras configured</p>
-          <p className="mt-2 text-sm text-gray-400">
-            Add a camera and attach a source to start live monitoring.
+          <p className="mt-4 text-lg font-semibold text-white">{t('live.noCamerasConfigured')}</p>
+          <p className="mt-2 text-sm text-gray-300">
+            {t('live.noCamerasDesc')}
           </p>
         </div>
       ) : (
@@ -339,7 +341,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                               gridLayout === '4x4' ? 'h-8 w-8' : gridLayout === '3x3' ? 'h-10 w-10' : 'h-12 w-12'
                             }`}
                           />
-                          <span className="font-mono text-sm font-bold tracking-widest text-red-500/70">OFFLINE</span>
+                          <span className="font-mono text-sm font-bold tracking-widest text-red-500/70">{t('live.offline')}</span>
                         </>
                       ) : (
                         <Camera
@@ -417,7 +419,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                     <div className="absolute right-1.5 top-1.5">
                       <div className="flex items-center gap-1 rounded bg-red-600/90 px-1.5 py-0.5">
                         <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                        <span className="text-xs text-white">REC</span>
+                        <span className="text-xs text-white">{t('live.recording')}</span>
                       </div>
                     </div>
                   )}

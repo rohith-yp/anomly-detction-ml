@@ -10,6 +10,7 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 from backend.api.common import (
     ValidationError,
+    client_ip,
     get_string,
     require_json_object,
     raise_api_error,
@@ -42,11 +43,9 @@ auth_bp = Blueprint("auth_api", __name__)
 
 
 def _client_ip() -> str:
-    forwarded = request.headers.get("X-Forwarded-For", "")
-    if forwarded:
-        # Take the first hop — origin client behind a sequence of proxies.
-        return forwarded.split(",")[0].strip() or (request.remote_addr or "unknown")
-    return request.remote_addr or "unknown"
+    # Spoofing-resistant client IP shared with the rest of the API. See
+    # backend.api.common.client_ip and the TRUSTED_PROXY_COUNT env var.
+    return client_ip()
 
 
 def _login_rate_limit_settings() -> tuple[int, int]:
@@ -327,13 +326,18 @@ def update_user(user_id: str):
         if "status" in data:
             if actor_role != "admin":
                 raise_api_error(403, "forbidden_field_status", "Only admin can change status")
-            target.status = get_string(
+            new_status = get_string(
                 data,
                 "status",
                 lowercase=True,
                 allowed={"active", "inactive", "suspended"},
                 default=target.status,
             ) or target.status
+            if new_status != target.status:
+                target.status = new_status
+                # Revoke outstanding tokens so a suspended/deactivated account
+                # cannot keep using a token issued before the change.
+                target.token_version = (target.token_version or 0) + 1
 
         if "role" in data:
             if actor_role != "admin":
@@ -345,6 +349,10 @@ def update_user(user_id: str):
                     "self_role_downgrade",
                     "You cannot downgrade your own admin role.",
                 )
+            if new_role != target.role:
+                # Revoke tokens carrying the old role so a privilege change
+                # (especially a downgrade) takes effect immediately.
+                target.token_version = (target.token_version or 0) + 1
             if new_role != "security":
                 target.manager_user_id = None
             target.role = new_role
@@ -376,6 +384,8 @@ def update_user(user_id: str):
             raw_password = data.get("password")
             if raw_password:
                 target.password_hash = generate_password_hash(_validate_password(str(raw_password)))
+                # Revoke every other session on password change.
+                target.token_version = (target.token_version or 0) + 1
 
         session.commit()
         session.refresh(target)

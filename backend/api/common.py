@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from dataclasses import dataclass
 from typing import Any, Iterable
 
@@ -7,6 +8,27 @@ from flask import jsonify, request
 from werkzeug.exceptions import HTTPException
 
 from backend.api.logging_context import current_request_id, log_extra
+
+
+def client_ip() -> str:
+    """Best-effort real client IP, resistant to X-Forwarded-For spoofing.
+
+    A trusted proxy appends the address it actually saw to the right of the
+    chain, so the trustworthy client IP is N hops from the right, where N =
+    TRUSTED_PROXY_COUNT (number of trusted proxies in front of the app):
+      0 -> no proxy; socket peer (default, never spoofable)
+      1 -> single front proxy (bundled nginx, or a bare ALB)
+      2 -> ALB -> nginx -> backend (AWS compose/ECS topology)
+    Used for rate-limit keys; falls back to the socket peer when the chain is
+    shorter than expected.
+    """
+    trusted = max(0, int((os.getenv("TRUSTED_PROXY_COUNT") or "0").strip() or "0"))
+    if trusted > 0:
+        forwarded = request.headers.get("X-Forwarded-For", "")
+        parts = [p.strip() for p in forwarded.split(",") if p.strip()]
+        if len(parts) >= trusted:
+            return parts[len(parts) - trusted] or (request.remote_addr or "unknown")
+    return request.remote_addr or "unknown"
 
 
 @dataclass

@@ -32,6 +32,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'sonner';
 import { saveReport } from '../utils/reportsApi';
+import { useI18n } from '../i18n/I18nProvider';
 
 interface ReportGenerationModalProps {
     isOpen: boolean;
@@ -48,6 +49,7 @@ export function ReportGenerationModal({
     defaultTab = 'incidents',
     onGenerate
 }: ReportGenerationModalProps) {
+    const { t } = useI18n();
     const [activeTab, setActiveTab] = useState(defaultTab);
     const [isGenerating, setIsGenerating] = useState(false);
 
@@ -71,14 +73,14 @@ export function ReportGenerationModal({
 
     const handleGenerate = async () => {
         if (!reportName.trim()) {
-            toast.error("Please enter a report name");
+            toast.error(t('reports.enterName'));
             return;
         }
 
         setIsGenerating(true);
         try {
             if (!['incidents', 'analytics', 'cameras', 'fire'].includes(activeTab)) {
-                toast.error('Only incidents, fire, analytics, and cameras reports can be generated');
+                toast.error(t('reports.onlyTypes'));
                 return;
             }
 
@@ -101,9 +103,9 @@ export function ReportGenerationModal({
 
             onGenerate(generated);
             onClose();
-            toast.success(`${generated.format} report "${reportName}" generated successfully`);
+            toast.success(t('reports.genSuccess', { format: generated.format, name: reportName }));
         } catch {
-            toast.error('Failed to generate report from backend');
+            toast.error(t('reports.genFail'));
         } finally {
             setIsGenerating(false);
         }
@@ -115,55 +117,55 @@ export function ReportGenerationModal({
                 <DialogHeader>
                     <DialogTitle className="flex items-center gap-2 text-xl">
                         <FileText className="w-5 h-5 text-amber-500" />
-                        Generate New Report
+                        {t('reports.generateNew')}
                     </DialogTitle>
                     <DialogDescription>
-                        Configure parameters and generate database-backed incident, analytics, or camera reports.
+                        {t('reports.genDesc')}
                     </DialogDescription>
                 </DialogHeader>
 
                 <div className="py-4">
                     <Tabs defaultValue={activeTab} value={activeTab} onValueChange={(val: string) => setActiveTab(val as any)} className="w-full">
                         <TabsList className="grid grid-cols-4 mb-2">
-                            <TabsTrigger value="incidents">Incidents</TabsTrigger>
-                            <TabsTrigger value="fire">Fire</TabsTrigger>
-                            <TabsTrigger value="analytics">Analytics</TabsTrigger>
-                            <TabsTrigger value="cameras">Cameras</TabsTrigger>
+                            <TabsTrigger value="incidents">{t('reports.typeIncidents')}</TabsTrigger>
+                            <TabsTrigger value="fire">{t('reports.typeFire')}</TabsTrigger>
+                            <TabsTrigger value="analytics">{t('reports.typeAnalytics')}</TabsTrigger>
+                            <TabsTrigger value="cameras">{t('reports.typeCameras')}</TabsTrigger>
                         </TabsList>
 
                         {/* Common Fields Area */}
                         <div className="grid gap-3 py-2">
                             <div className="grid gap-2">
-                                <Label htmlFor="name">Report Name</Label>
+                                <Label htmlFor="name">{t('reports.reportName')}</Label>
                                 <Input
                                     id="name"
                                     value={reportName}
                                     onChange={(e) => setReportName(e.target.value)}
-                                    placeholder="e.g. Weekly Incident Summary"
+                                    placeholder={t('reports.reportNamePlaceholder')}
                                 />
                             </div>
 
                             <div className="grid grid-cols-2 gap-4">
                                 <div className="grid gap-2">
-                                    <Label>Date Range</Label>
+                                    <Label>{t('reports.dateRangeLabel')}</Label>
                                     <Select value={dateRange} onValueChange={setDateRange}>
                                         <SelectTrigger>
-                                            <SelectValue placeholder="Select range" />
+                                            <SelectValue placeholder={t('reports.selectRange')} />
                                         </SelectTrigger>
                                         <SelectContent>
-                                            <SelectItem value="today">Today</SelectItem>
-                                            <SelectItem value="yesterday">Yesterday</SelectItem>
-                                            <SelectItem value="7days">Last 7 Days</SelectItem>
-                                            <SelectItem value="30days">Last 30 Days</SelectItem>
-                                            <SelectItem value="this_month">This Month</SelectItem>
-                                            <SelectItem value="last_month">Last Month</SelectItem>
-                                            <SelectItem value="custom">Custom Range</SelectItem>
+                                            <SelectItem value="today">{t('reports.rangeToday')}</SelectItem>
+                                            <SelectItem value="yesterday">{t('reports.rangeYesterday')}</SelectItem>
+                                            <SelectItem value="7days">{t('reports.range7')}</SelectItem>
+                                            <SelectItem value="30days">{t('reports.range30')}</SelectItem>
+                                            <SelectItem value="this_month">{t('reports.rangeThisMonth')}</SelectItem>
+                                            <SelectItem value="last_month">{t('reports.rangeLastMonth')}</SelectItem>
+                                            <SelectItem value="custom">{t('reports.rangeCustom')}</SelectItem>
                                         </SelectContent>
                                     </Select>
                                 </div>
 
                                 <div className="grid gap-2">
-                                    <Label>Format</Label>
+                                    <Label>{t('reports.formatLabel')}</Label>
                                     <div className="flex bg-muted p-1 rounded-md">
                                         <button
                                             className={`flex-1 flex items-center justify-center text-sm py-1.5 rounded-sm transition-all ${format === 'pdf' ? 'bg-background shadow text-foreground' : 'text-muted-foreground hover:bg-background/50'}`}
@@ -194,16 +196,16 @@ export function ReportGenerationModal({
                                 <div className="space-y-3">
                                     <h4 className="text-sm font-medium flex items-center gap-2">
                                         <TrendingUp className="w-4 h-4 text-red-500" />
-                                        Incident Details
+                                        {t('reports.incidentDetails')}
                                     </h4>
                                     <div className="grid gap-2">
                                         <div className="flex items-center space-x-2">
                                             <Checkbox id="inc_details" defaultChecked />
-                                            <Label htmlFor="inc_details" className="text-sm font-normal">Include AI Confidence Scores</Label>
+                                            <Label htmlFor="inc_details" className="text-sm font-normal">{t('reports.includeConfidence')}</Label>
                                         </div>
                                         <div className="flex items-center space-x-2">
                                             <Checkbox id="inc_snaps" defaultChecked />
-                                            <Label htmlFor="inc_snaps" className="text-sm font-normal">Include Incident Thumbnails</Label>
+                                            <Label htmlFor="inc_snaps" className="text-sm font-normal">{t('reports.includeThumbnails')}</Label>
                                         </div>
                                     </div>
                                 </div>
@@ -213,7 +215,7 @@ export function ReportGenerationModal({
                                 <div className="space-y-3">
                                     <h4 className="text-sm font-medium flex items-center gap-2">
                                         <BarChart3 className="w-4 h-4 text-amber-500" />
-                                        Analytics Overview
+                                        {t('reports.analyticsOverview')}
                                     </h4>
                                     <div className="grid gap-2">
                                         <div className="flex items-center space-x-2">
@@ -222,7 +224,7 @@ export function ReportGenerationModal({
                                                 checked={includeCharts}
                                                 onCheckedChange={(c: boolean) => setIncludeCharts(!!c)}
                                             />
-                                            <Label htmlFor="include_charts" className="text-sm font-normal">Include Visual Charts</Label>
+                                            <Label htmlFor="include_charts" className="text-sm font-normal">{t('reports.includeCharts')}</Label>
                                         </div>
                                         <div className="flex items-center space-x-2">
                                             <Checkbox
@@ -230,7 +232,7 @@ export function ReportGenerationModal({
                                                 checked={includeRawData}
                                                 onCheckedChange={(c: boolean) => setIncludeRawData(!!c)}
                                             />
-                                            <Label htmlFor="raw_data" className="text-sm font-normal">Include Raw Data Tables</Label>
+                                            <Label htmlFor="raw_data" className="text-sm font-normal">{t('reports.includeRawTables')}</Label>
                                         </div>
                                     </div>
                                 </div>
@@ -240,16 +242,16 @@ export function ReportGenerationModal({
                                 <div className="space-y-3">
                                     <h4 className="text-sm font-medium flex items-center gap-2">
                                         <Flame className="w-4 h-4 text-orange-500" />
-                                        Fire Incident Coverage
+                                        {t('reports.fireCoverage')}
                                     </h4>
                                     <div className="grid gap-2">
                                         <div className="flex items-center space-x-2">
                                             <Checkbox id="fire_artifacts" defaultChecked />
-                                            <Label htmlFor="fire_artifacts" className="text-sm font-normal">Include fire evidence clips and thumbnails</Label>
+                                            <Label htmlFor="fire_artifacts" className="text-sm font-normal">{t('reports.includeFireClips')}</Label>
                                         </div>
                                         <div className="flex items-center space-x-2">
                                             <Checkbox id="fire_health" defaultChecked />
-                                            <Label htmlFor="fire_health" className="text-sm font-normal">Include fire model health and artifact readiness</Label>
+                                            <Label htmlFor="fire_health" className="text-sm font-normal">{t('reports.includeFireHealth')}</Label>
                                         </div>
                                     </div>
                                 </div>
@@ -259,10 +261,10 @@ export function ReportGenerationModal({
                                 <div className="space-y-3">
                                     <h4 className="text-sm font-medium flex items-center gap-2">
                                         <Camera className="w-4 h-4 text-cyan-500" />
-                                        Camera Health & Uptime
+                                        {t('reports.cameraHealthUptime')}
                                     </h4>
                                     <p className="text-xs text-muted-foreground">
-                                        Detailed status report for all connected feeds, including downtime logs, bandwidth usage, and maintenance alerts.
+                                        {t('reports.cameraReportDesc')}
                                     </p>
                                 </div>
                             </TabsContent>
@@ -274,20 +276,20 @@ export function ReportGenerationModal({
                 <DialogFooter className="sm:justify-between gap-2">
                     <div className="flex items-center text-xs text-muted-foreground">
                         <CalendarIcon className="w-4 h-4 mr-2" />
-                        Reports are generated immediately from current backend data.
+                        {t('reports.genFooterNote')}
                     </div>
                     <div className="flex gap-2">
-                        <Button variant="outline" onClick={onClose} disabled={isGenerating}>Cancel</Button>
+                        <Button variant="outline" onClick={onClose} disabled={isGenerating}>{t('common.cancel')}</Button>
                         <Button onClick={handleGenerate} disabled={isGenerating} className="bg-amber-600 hover:bg-amber-700 text-white min-w-[120px]">
                             {isGenerating ? (
                                 <>
                                     <Loader2 className="w-4 h-4 mr-2 animate-spin" />
-                                    Generating...
+                                    {t('reports.generating')}
                                 </>
                             ) : (
                                 <>
                                     <Download className="w-4 h-4 mr-2" />
-                                    Generate
+                                    {t('reports.generate')}
                                 </>
                             )}
                         </Button>
