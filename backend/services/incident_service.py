@@ -126,13 +126,24 @@ def process_video(
         confidence = float(inference.get("confidence", 0.0) or 0.0)
         model = inference.get("model") or inference.get("model_id") or "unknown"
         error_message = inference.get("error")
-        decision_event = event if event in ALERT_EVENTS else _normalized_event(inference.get("task"))
+        # Decision/smoothing event. The orchestrator already applied per-task
+        # thresholds and the hard crash gate; smoothing here only adds temporal
+        # hysteresis. Restrict the "below-threshold but sustained" resurrection
+        # to violence (the one calibrated detector). For crash/fire we trust the
+        # orchestrator's accept/reject so a gated crash score can't be smoothed
+        # back into an incident.
+        if event in ALERT_EVENTS:
+            decision_event = event
+        elif _normalized_event(inference.get("task")) == "violence":
+            decision_event = "violence"
+        else:
+            decision_event = event
         decision_threshold = _event_threshold(inference, candidates, decision_event)
         if decision_threshold is None:
             decision_threshold = _default_threshold(decision_event)
         decision_score = _risk_score(inference, decision_event, candidates)
         smoothing_task = decision_event if decision_event in ALERT_EVENTS else "default"
-        is_incident, smoothed_conf = smooth_decision(
+        smoothed_is_incident, smoothed_conf = smooth_decision(
             camera_id,
             decision_score,
             threshold=decision_threshold,
@@ -141,7 +152,7 @@ def process_video(
         is_incident = bool(
             inference.get("is_incident")
             or incident_candidate
-            or (event in ALERT_EVENTS and is_incident)
+            or (decision_event == "violence" and smoothed_is_incident)
         )
         state_event = event if is_incident and event in ALERT_EVENTS else "none"
         state_confidence = smoothed_conf if is_incident else 0.0

@@ -79,7 +79,11 @@ def test_run_inference_emits_normalized_phase4_contract(app_module, monkeypatch)
     assert payload["auxiliary"][0]["metadata"]["people_count"] == 3
 
 
-def test_secondary_incident_wins_over_high_confidence_normal_primary(app_module, monkeypatch):
+def test_crash_secondary_is_gated_out_on_non_crash_camera(app_module, monkeypatch):
+    # The crash model is miscalibrated (fires high on violence/motion footage),
+    # so on a NON-crash-profile camera a crash detection is hard gated: it must
+    # not become the verdict nor a recorded incident, even when violence did not
+    # fire. (Audit fix #1.)
     service = app_module.app.extensions["vigil"]["model_registry_service"]
 
     monkeypatch.setattr(
@@ -99,21 +103,87 @@ def test_secondary_incident_wins_over_high_confidence_normal_primary(app_module,
         "detect",
         lambda video_path, descriptor: {
             "event": "car_crash",
-            "confidence": 0.66,
+            "confidence": 0.92,
             "latency_ms": 11,
             "timestamp": 1710000001.0,
-            "accident_prob": 0.66,
-            "normal_prob": 0.34,
+            "accident_prob": 0.92,
+            "normal_prob": 0.08,
             "model": descriptor.name,
         },
     )
 
     payload = service.run_camera_inference("unknown-camera.mp4", camera_id="CAM-999")
 
+    assert payload["event"] != "crash"
+    assert payload["is_incident"] is False
+    assert payload["incident_candidates"] == []
+
+
+def test_crash_incident_fires_on_crash_profile_camera(app_module, monkeypatch):
+    # On a genuine crash-profile camera, a confident crash detection passes the
+    # gate and is recorded. (Audit fix #1.)
+    service = app_module.app.extensions["vigil"]["model_registry_service"]
+
+    monkeypatch.setattr(
+        service._adapters["crash"],
+        "detect",
+        lambda video_path, descriptor: {
+            "event": "car_crash",
+            "confidence": 0.80,
+            "latency_ms": 11,
+            "timestamp": 1710000001.0,
+            "accident_prob": 0.80,
+            "normal_prob": 0.20,
+            "model": descriptor.name,
+        },
+    )
+
+    # CAM-283 is in CRASH_CAMERAS, so crash is the primary task and the gate
+    # treats it as a legitimate crash source.
+    payload = service.run_camera_inference("dashcam.mp4", camera_id="CAM-283")
+
     assert payload["event"] == "crash"
     assert payload["task"] == "crash"
     assert payload["is_incident"] is True
     assert payload["incident_candidates"][0]["event"] == "crash"
+
+
+def test_violence_wins_over_crash_when_both_fire(app_module, monkeypatch):
+    # The core audit bug: a violence clip where the crash model also fires high
+    # must be reported as VIOLENCE, not crash. Priority beats raw confidence.
+    service = app_module.app.extensions["vigil"]["model_registry_service"]
+
+    monkeypatch.setattr(
+        service._adapters["violence"],
+        "detect",
+        lambda video_path, descriptor: {
+            "event": "violence",
+            "confidence": 0.75,
+            "latency_ms": 10,
+            "timestamp": 1710000000.0,
+            "score": 0.75,
+            "model": descriptor.name,
+        },
+    )
+    monkeypatch.setattr(
+        service._adapters["crash"],
+        "detect",
+        lambda video_path, descriptor: {
+            "event": "car_crash",
+            "confidence": 0.93,
+            "latency_ms": 11,
+            "timestamp": 1710000001.0,
+            "accident_prob": 0.93,
+            "normal_prob": 0.07,
+            "model": descriptor.name,
+        },
+    )
+
+    payload = service.run_camera_inference("unknown-camera.mp4", camera_id="CAM-999")
+
+    assert payload["event"] == "violence"
+    assert payload["is_incident"] is True
+    assert all(c["task"] != "crash" for c in payload["incident_candidates"])
 
 
 def test_violence_incident_runs_people_count_for_custom_camera(app_module, monkeypatch):

@@ -57,8 +57,41 @@ PEOPLE_COUNT_CAMERAS = VIOLENCE_CAMERAS
 # VIOLENCE_THRESHOLD / SMOOTHING_WINDOW env vars.
 VIOLENCE_THRESHOLD = _env_float("VIOLENCE_THRESHOLD", 0.58)
 ACCIDENT_THRESHOLD = _env_float("ACCIDENT_THRESHOLD", 0.30)
-FIRE_THRESHOLD = _env_float("FIRE_THRESHOLD", 0.40)
+# Raised 0.40 → 0.50: the YOLOv8 fire model emits ~0.43 "fire" boxes on crash
+# footage (smoke/headlight/dust), which at 0.40 stole the verdict and reported
+# real crashes as fire. 0.50 clears that noise; real fires score well above it.
+FIRE_THRESHOLD = _env_float("FIRE_THRESHOLD", 0.50)
 SMOOTHING_WINDOW = _env_int("SMOOTHING_WINDOW", 6)
+
+# Detector arbitration. The violence, crash, and fire models are trained
+# independently and are NOT calibrated against one another, so picking the
+# headline verdict by comparing their raw confidences is invalid — it made
+# violence clips report as "crash" because the crash model outputs ~0.9 on
+# fight footage while the violence model sits near its 0.58 threshold. Instead
+# the headline incident is chosen by task priority (higher wins), and ties /
+# the "no primary incident" case fall back to confidence. By default we also
+# emit a single incident per clip so a violence clip never also files a phantom
+# crash incident. All overridable per-deploy.
+DETECTOR_TASK_PRIORITY = {
+    "violence": _env_int("PRIORITY_VIOLENCE", 3),
+    "fire": _env_int("PRIORITY_FIRE", 2),
+    "crash": _env_int("PRIORITY_CRASH", 1),
+}
+SINGLE_INCIDENT_PER_CLIP = _env_bool("SINGLE_INCIDENT_PER_CLIP", True)
+
+# Hard gate for the (currently miscalibrated) crash detector. It is only
+# trusted to raise a crash incident when ALL of these hold:
+#   * the camera is a crash-profile source (or crash is explicitly requested),
+#   * the violence model did NOT fire on the same clip, and
+#   * crash confidence clears CRASH_HEADLINE_MIN_CONFIDENCE.
+# NOTE: the confidence bar is a weak lever — the crash model's false positives
+# (~0.8-0.9 on fight footage) overlap its true positives (~0.4-0.8 on real
+# crashes), so no threshold cleanly separates them. The camera-profile
+# restriction is what actually protects non-crash cameras from phantom crashes.
+# Until the crash model is retrained, raising this bar trades missed real
+# crashes (e.g. a 0.42 true positive) for fewer false ones.
+CRASH_HEADLINE_MIN_CONFIDENCE = _env_float("CRASH_HEADLINE_MIN_CONFIDENCE", 0.55)
+CRASH_GATE_REQUIRE_PROFILE = _env_bool("CRASH_GATE_REQUIRE_PROFILE", True)
 
 # Baseline dashboard catalog. Recorded demo media is synced onto a subset of
 # these cameras when bundled videos are available.

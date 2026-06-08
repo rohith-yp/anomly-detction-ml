@@ -186,6 +186,10 @@ def test_upload_processing_creates_incident_evidence(client, admin_token, app_mo
             "success": True,
             "event": "violence",
             "confidence": 0.98,
+            # Real process_video always reports the gated incident decision; the
+            # route trusts is_incident / incident_candidates rather than
+            # fabricating an incident from the headline.
+            "is_incident": True,
             "model": "unit-test-model",
             "timestamp": time.time(),
             "latency_ms": 12,
