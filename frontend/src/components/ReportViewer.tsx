@@ -7,6 +7,9 @@ import { toast } from 'sonner';
 import { Report } from '../data/reportsData';
 import { downloadReportFile } from '../utils/reportsApi';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
+import { useI18n } from '../i18n/I18nProvider';
+
+type Translate = (key: string, values?: Record<string, string | number>) => string;
 
 interface ReportViewerProps {
   isOpen: boolean;
@@ -16,10 +19,10 @@ interface ReportViewerProps {
   isLoading?: boolean;
 }
 
-function renderStatistics(stats: unknown): ReactNode {
+function renderStatistics(stats: unknown, t: Translate): ReactNode {
   return (
     <div>
-      <h3 className="text-lg font-semibold text-cyan-600 dark:text-cyan-400 mb-2">Statistics</h3>
+      <h3 className="text-lg font-semibold text-cyan-600 dark:text-cyan-400 mb-2">{t('reports.statistics')}</h3>
       <div className="bg-muted rounded p-3 border border-border">
         <pre className="text-xs text-foreground overflow-auto max-h-64">
           {JSON.stringify(stats, null, 2)}
@@ -29,11 +32,11 @@ function renderStatistics(stats: unknown): ReactNode {
   );
 }
 
-function renderIncidents(incidents: unknown[]): ReactNode {
+function renderIncidents(incidents: unknown[], t: Translate): ReactNode {
   return (
     <div>
       <h3 className="text-lg font-semibold text-cyan-600 dark:text-cyan-400 mb-2">
-        Incidents ({incidents.length})
+        {t('reports.incidentsHeader', { count: incidents.length })}
       </h3>
       <div className="space-y-2 max-h-96 overflow-y-auto">
         {incidents.map((incident: any, idx: number) => {
@@ -69,10 +72,10 @@ function renderIncidents(incidents: unknown[]): ReactNode {
   );
 }
 
-function renderRawData(data: Record<string, unknown>): ReactNode {
+function renderRawData(data: Record<string, unknown>, t: Translate): ReactNode {
   return (
     <div>
-      <h3 className="text-lg font-semibold text-cyan-600 dark:text-cyan-400 mb-2">Full Report Data</h3>
+      <h3 className="text-lg font-semibold text-cyan-600 dark:text-cyan-400 mb-2">{t('reports.fullData')}</h3>
       <div className="bg-muted rounded p-3 border border-border">
         <pre className="text-xs text-foreground overflow-auto max-h-80">
           {JSON.stringify(data, null, 2)}
@@ -83,6 +86,9 @@ function renderRawData(data: Record<string, unknown>): ReactNode {
 }
 
 export function ReportViewer({ isOpen, onClose, report, data, isLoading }: ReportViewerProps) {
+  const { t } = useI18n();
+  const typeLabel = (type: string) => t(`reports.type${type.charAt(0).toUpperCase()}${type.slice(1)}`) || type;
+  const statusLabel = (status: string) => t(`reports.status${status.charAt(0).toUpperCase()}${status.slice(1)}`) || status;
   if (!report) return null;
 
   const handleDownload = () => {
@@ -99,7 +105,7 @@ export function ReportViewer({ isOpen, onClose, report, data, isLoading }: Repor
         URL.revokeObjectURL(url);
       })
       .catch(() => {
-        toast.error('Failed to download report');
+        toast.error(t('reports.downloadFail'));
       });
   };
 
@@ -117,21 +123,21 @@ export function ReportViewer({ isOpen, onClose, report, data, isLoading }: Repor
             {/* Report Metadata */}
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 pb-4 border-b border-slate-700">
               <div>
-                <p className="text-xs text-muted-foreground mb-1">Report ID</p>
+                <p className="text-xs text-muted-foreground mb-1">{t('reports.colId')}</p>
                 <p className="text-sm font-mono text-cyan-600 dark:text-cyan-300">{report.id}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground mb-1">Type</p>
-                <p className="text-sm capitalize text-amber-600 dark:text-amber-300">{report.type}</p>
+                <p className="text-xs text-muted-foreground mb-1">{t('reports.thType')}</p>
+                <p className="text-sm capitalize text-amber-600 dark:text-amber-300">{typeLabel(report.type)}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground mb-1">Generated</p>
+                <p className="text-xs text-muted-foreground mb-1">{t('reports.thGenerated')}</p>
                 <p className="text-sm">{report.generatedDate}</p>
               </div>
               <div>
-                <p className="text-xs text-muted-foreground mb-1">Status</p>
+                <p className="text-xs text-muted-foreground mb-1">{t('reports.thStatus')}</p>
                 <p className={`text-sm capitalize ${report.status === 'completed' ? 'text-green-400' : 'text-amber-400'}`}>
-                  {report.status}
+                  {statusLabel(report.status)}
                 </p>
               </div>
             </div>
@@ -139,17 +145,17 @@ export function ReportViewer({ isOpen, onClose, report, data, isLoading }: Repor
             {/* Report Content */}
             {isLoading ? (
               <div className="flex items-center justify-center py-8">
-                <p className="text-slate-400">Loading report data...</p>
+                <p className="text-slate-400">{t('reports.loadingData')}</p>
               </div>
             ) : data ? (
               <div className="space-y-4">
-                {data && data.statistics ? renderStatistics(data.statistics) : null}
-                {data && data.incidents && Array.isArray(data.incidents) ? renderIncidents(data.incidents) : null}
-                {data && (data.raw || Object.keys(data).length <= 12) ? renderRawData(data) : null}
+                {data && data.statistics ? renderStatistics(data.statistics, t) : null}
+                {data && data.incidents && Array.isArray(data.incidents) ? renderIncidents(data.incidents, t) : null}
+                {data && (data.raw || Object.keys(data).length <= 12) ? renderRawData(data, t) : null}
               </div>
             ) : (
               <div className="flex items-center justify-center py-8">
-                <p className="text-slate-400">No data available for this report</p>
+                <p className="text-slate-400">{t('reports.noData')}</p>
               </div>
             )}
           </div>
@@ -164,14 +170,14 @@ export function ReportViewer({ isOpen, onClose, report, data, isLoading }: Repor
             className="border-cyan-500/50 text-cyan-400 hover:bg-cyan-500/10"
           >
             <Download className="w-4 h-4 mr-2" />
-            Download {report.format || 'JSON'}
+            {t('reports.downloadFormat', { format: report.format || 'JSON' })}
           </Button>
           <Button
             variant="outline"
             onClick={onClose}
             className="border-slate-600 text-slate-300 hover:bg-slate-700"
           >
-            Close
+            {t('reports.close')}
           </Button>
         </div>
       </DialogContent>

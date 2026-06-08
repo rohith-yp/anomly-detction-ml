@@ -92,10 +92,16 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   return <I18nContext.Provider value={value}>{children}</I18nContext.Provider>;
 }
 
+// English-only fallback so a component that uses t() never hard-crashes when
+// rendered outside an I18nProvider (e.g. in unit tests or isolated previews).
+const FALLBACK_I18N: I18nContextValue = {
+  locale: 'en',
+  isRtl: false,
+  setLocale: () => {},
+  t: (key, values) => format(messages.en[key] ?? key, values),
+  available: SUPPORTED_LOCALES,
+};
+
 export function useI18n(): I18nContextValue {
-  const context = useContext(I18nContext);
-  if (!context) {
-    throw new Error('useI18n must be used inside I18nProvider');
-  }
-  return context;
+  return useContext(I18nContext) ?? FALLBACK_I18N;
 }

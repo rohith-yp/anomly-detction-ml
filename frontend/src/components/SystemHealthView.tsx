@@ -20,6 +20,7 @@ import {
 } from 'lucide-react';
 import { apiFetch, buildAuthHeaders } from '../utils/api';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
+import { useI18n } from '../i18n/I18nProvider';
 
 interface SystemMetric {
   name: string;
@@ -49,6 +50,23 @@ interface SystemHealthViewProps {
 }
 
 export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
+  const { t } = useI18n();
+  // Map a dynamic backend status to a localized label, falling back to the raw
+  // value for statuses we don't have a translation for.
+  const statusText = (status: string): string => {
+    const map: Record<string, string> = {
+      healthy: 'health.statusHealthy',
+      warning: 'health.statusWarning',
+      critical: 'health.statusCritical',
+      online: 'status.online',
+      offline: 'status.offline',
+      degraded: 'status.degraded',
+      active: 'health.active',
+      enabled: 'health.enabled',
+    };
+    const key = map[status];
+    return key ? t(key) : status;
+  };
   const [stats, setStats] = useState<any>(null);
   const [models, setModels] = useState<ModelHealthItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -79,9 +97,7 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
 
   const handleResetDemo = async () => {
     if (resettingDemo) return;
-    const confirmed = window.confirm(
-      'Reset all demo state? This clears every incident, dispatch, and action so the next rehearsal starts clean. On-disk evidence is preserved.',
-    );
+    const confirmed = window.confirm(t('health.resetConfirm'));
     if (!confirmed) return;
     setResettingDemo(true);
     try {
@@ -94,11 +110,11 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
         const text = await response.text().catch(() => '');
         throw new Error(text || `HTTP ${response.status}`);
       }
-      toast.success('Demo state reset — incidents and dispatches cleared.');
+      toast.success(t('health.resetOk'));
       await fetchStats(false);
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Reset failed';
-      toast.error(`Demo reset failed: ${message}`);
+      toast.error(t('health.resetFail', { message }));
     } finally {
       setResettingDemo(false);
     }
@@ -130,7 +146,7 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
       setLastSuccessAt(new Date().toLocaleTimeString());
     } catch {
       setIsConnected(false);
-      setLoadError('Unable to load live system stats. Showing latest available data.');
+      setLoadError(t('health.loadError'));
     } finally {
       setIsLoading(false);
     }
@@ -177,12 +193,12 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
   }, []);
 
   const systemMetrics: SystemMetric[] = [
-    { name: 'CPU Usage', value: stats?.metrics?.cpu || 0, unit: '%', status: (stats?.metrics?.cpu || 0) > 80 ? 'warning' : 'healthy', icon: Cpu },
-    { name: 'Memory Usage', value: stats?.metrics?.memory || 0, unit: '%', status: (stats?.metrics?.memory || 0) > 85 ? 'warning' : 'healthy', icon: HardDrive },
-    { name: 'Database Latency', value: stats?.metrics?.dbLatency || 0, unit: 'ms', status: (stats?.metrics?.dbLatency || 0) > 250 ? 'warning' : 'healthy', icon: Database },
-    { name: 'API Latency', value: stats?.metrics?.latency || 0, unit: 'ms', status: (stats?.metrics?.latency || 0) > 350 ? 'warning' : 'healthy', icon: Activity },
-    { name: 'Storage Used', value: stats?.metrics?.disk || 0, unit: '%', status: (stats?.metrics?.disk || 0) > 90 ? 'warning' : 'healthy', icon: Server },
-    { name: 'Network Traffic', value: stats?.metrics?.networkMbps || 0, unit: 'Mbps', status: (stats?.metrics?.networkMbps || 0) > 200 ? 'warning' : 'healthy', icon: Wifi },
+    { name: t('health.metricCpu'), value: stats?.metrics?.cpu || 0, unit: '%', status: (stats?.metrics?.cpu || 0) > 80 ? 'warning' : 'healthy', icon: Cpu },
+    { name: t('health.metricMemory'), value: stats?.metrics?.memory || 0, unit: '%', status: (stats?.metrics?.memory || 0) > 85 ? 'warning' : 'healthy', icon: HardDrive },
+    { name: t('health.metricDbLatency'), value: stats?.metrics?.dbLatency || 0, unit: 'ms', status: (stats?.metrics?.dbLatency || 0) > 250 ? 'warning' : 'healthy', icon: Database },
+    { name: t('health.metricApiLatency'), value: stats?.metrics?.latency || 0, unit: 'ms', status: (stats?.metrics?.latency || 0) > 350 ? 'warning' : 'healthy', icon: Activity },
+    { name: t('health.metricStorage'), value: stats?.metrics?.disk || 0, unit: '%', status: (stats?.metrics?.disk || 0) > 90 ? 'warning' : 'healthy', icon: Server },
+    { name: t('health.metricNetwork'), value: stats?.metrics?.networkMbps || 0, unit: 'Mbps', status: (stats?.metrics?.networkMbps || 0) > 200 ? 'warning' : 'healthy', icon: Wifi },
   ];
 
   const services = (stats?.services || [
@@ -203,30 +219,30 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
   );
   const operationalHighlights = [
     {
-      label: 'Active Sources',
+      label: t('health.activeSources'),
       value: `${Number(sourceSummary.active || 0)}/${Number(sourceSummary.total || 0)}`,
-      detail: `${Number(sourceSummary.degraded || 0)} degraded`,
+      detail: t('health.degradedSuffix', { count: Number(sourceSummary.degraded || 0) }),
       icon: Server,
       tone: 'text-blue-600 dark:text-blue-400',
     },
     {
-      label: 'Inference Avg',
+      label: t('health.inferenceAvg'),
       value: `${Number(inferenceSummary.averageLatencyMs || 0)}ms`,
-      detail: `${Number(inferenceSummary.sampleCount || 0)} live samples`,
+      detail: t('health.liveSamples', { count: Number(inferenceSummary.sampleCount || 0) }),
       icon: Activity,
       tone: 'text-cyan-600 dark:text-cyan-400',
     },
     {
-      label: 'Active Incidents',
+      label: t('health.activeIncidents'),
       value: String(Number(incidentSummary.active || 0)),
-      detail: `${Number(stats?.counts?.incidentsTotal || 0)} total incidents`,
+      detail: t('health.totalIncidents', { count: Number(stats?.counts?.incidentsTotal || 0) }),
       icon: ShieldAlert,
       tone: 'text-red-600 dark:text-red-400',
     },
     {
-      label: 'DB Driver',
+      label: t('health.dbDriver'),
       value: String(stats?.db?.driver || 'unknown'),
-      detail: stats?.db?.ok ? 'Database reachable' : String(stats?.db?.error || 'Database unavailable'),
+      detail: stats?.db?.ok ? t('health.dbReachable') : String(stats?.db?.error || t('health.dbUnavailable')),
       icon: Database,
       tone: stats?.db?.ok ? 'text-green-600 dark:text-green-400' : 'text-red-600 dark:text-red-400',
     },
@@ -272,19 +288,19 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
     <div className="space-y-6">
       <div className="flex items-center gap-2">
         <Activity className="w-7 h-7 text-blue-600 dark:text-blue-400" />
-        <h1 className="text-2xl font-bold tracking-tight text-blue-900 dark:text-blue-400">System Health</h1>
+        <h1 className="text-2xl font-bold tracking-tight text-blue-900 dark:text-blue-400">{t('health.title')}</h1>
       </div>
-      <p className="text-base text-muted-foreground">Monitor system performance, service uptime, and model registry state in real time.</p>
+      <p className="text-base text-muted-foreground">{t('health.subtitle')}</p>
       <div className="flex flex-wrap items-center gap-3">
         <span className={`inline-flex items-center gap-1.5 text-xs ${isConnected ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
           {isConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-          {isConnected ? 'Health API Connected' : 'Health API Degraded'}
+          {isConnected ? t('health.apiConnected') : t('health.apiDegraded')}
         </span>
         <span className={`text-xs ${vigilClasses.textMuted}`}>
-          Last sync: {lastSuccessAt || 'Not synced yet'}
+          {t('health.lastSync')}: {lastSuccessAt || t('health.notSynced')}
         </span>
         <span className={`text-xs ${vigilClasses.textMuted}`}>
-          Sampled: {stats?.sampledAt ? new Date(stats.sampledAt).toLocaleTimeString() : 'n/a'}
+          {t('health.sampled')}: {stats?.sampledAt ? new Date(stats.sampledAt).toLocaleTimeString() : 'n/a'}
         </span>
         <Button
           variant="outline"
@@ -294,7 +310,7 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
           className="gap-2"
         >
           <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-          Retry Sync
+          {t('health.retrySync')}
         </Button>
         {canResetDemo && (
           <Button
@@ -306,7 +322,7 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
             title="Clear all incidents/dispatches so the next demo run starts clean."
           >
             <RotateCcw className={`w-4 h-4 ${resettingDemo ? 'animate-spin' : ''}`} />
-            {resettingDemo ? 'Resetting…' : 'Reset Demo'}
+            {resettingDemo ? t('health.resetting') : t('health.resetDemo')}
           </Button>
         )}
       </div>
@@ -314,7 +330,7 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
       {isLoading && !stats && (
         <Card className={vigilClasses.card}>
           <CardContent className="p-4">
-            <p className={vigilClasses.textMuted}>Loading system health metrics...</p>
+            <p className={vigilClasses.textMuted}>{t('health.loading')}</p>
           </CardContent>
         </Card>
       )}
@@ -359,7 +375,7 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
                     </div>
                   </div>
                   <Badge className={getStatusColor(metric.status)}>
-                    {metric.status}
+                    {statusText(metric.status)}
                   </Badge>
                 </div>
                 <Progress value={metric.value} className="h-2" indicatorClassName={getProgressColor(metric.status)} />
@@ -393,8 +409,8 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
 
       <Card className={vigilClasses.card}>
         <CardHeader>
-          <CardTitle className={vigilClasses.textPrimary}>Backend Services</CardTitle>
-          <CardDescription>Real-time status of runtime services</CardDescription>
+          <CardTitle className={vigilClasses.textPrimary}>{t('health.backendServices')}</CardTitle>
+          <CardDescription>{t('health.backendServicesDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -408,15 +424,15 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
                     <ShieldAlert className="w-4 h-4 text-green-600 dark:text-green-400" />
                     <span className={vigilClasses.textPrimary}>{service.name}</span>
                   </div>
-                  <Badge className={getStatusColor(service.status)}>{service.status}</Badge>
+                  <Badge className={getStatusColor(service.status)}>{statusText(service.status)}</Badge>
                 </div>
                 <div className="grid grid-cols-2 gap-4 mt-3">
                   <div>
-                    <p className={`text-xs ${vigilClasses.textMuted}`}>Uptime</p>
+                    <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.uptime')}</p>
                     <p className={`text-sm ${vigilClasses.textSecondary}`}>{service.uptime}</p>
                   </div>
                   <div>
-                    <p className={`text-xs ${vigilClasses.textMuted}`}>Response Time</p>
+                    <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.responseTime')}</p>
                     <p className={`text-sm ${vigilClasses.textSecondary}`}>{service.responseTime}</p>
                   </div>
                 </div>
@@ -429,34 +445,34 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-4">
         <Card className={vigilClasses.card}>
           <CardHeader>
-            <CardTitle className={vigilClasses.textPrimary}>Source Health</CardTitle>
-            <CardDescription>Real source states, restart counts, and error totals from the backend runtime.</CardDescription>
+            <CardTitle className={vigilClasses.textPrimary}>{t('health.sourceHealth')}</CardTitle>
+            <CardDescription>{t('health.sourceHealthDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
               <div className={`rounded-lg border ${vigilClasses.border} p-3`}>
-                <p className={`text-xs ${vigilClasses.textMuted}`}>Enabled</p>
+                <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.enabled')}</p>
                 <p className={`text-lg ${vigilClasses.textPrimary}`}>{Number(sourceSummary.enabled || 0)}</p>
               </div>
               <div className={`rounded-lg border ${vigilClasses.border} p-3`}>
-                <p className={`text-xs ${vigilClasses.textMuted}`}>Running</p>
+                <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.running')}</p>
                 <p className={`text-lg text-green-600 dark:text-green-400`}>{Number(sourceSummary.active || 0)}</p>
               </div>
               <div className={`rounded-lg border ${vigilClasses.border} p-3`}>
-                <p className={`text-xs ${vigilClasses.textMuted}`}>Restarts</p>
+                <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.restarts')}</p>
                 <p className={`text-lg text-amber-600 dark:text-amber-400`}>{Number(sourceSummary.restartCountTotal || 0)}</p>
               </div>
               <div className={`rounded-lg border ${vigilClasses.border} p-3`}>
-                <p className={`text-xs ${vigilClasses.textMuted}`}>Errors</p>
+                <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.errors')}</p>
                 <p className={`text-lg text-red-600 dark:text-red-400`}>{Number(sourceSummary.errorCountTotal || 0)}</p>
               </div>
             </div>
 
             <div>
-              <p className={`text-xs mb-2 ${vigilClasses.textMuted}`}>By State</p>
+              <p className={`text-xs mb-2 ${vigilClasses.textMuted}`}>{t('health.byState')}</p>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(sourceSummary.byState || {}).length === 0 ? (
-                  <Badge className={vigilClasses.badgeInfo}>No sources</Badge>
+                  <Badge className={vigilClasses.badgeInfo}>{t('health.noSources')}</Badge>
                 ) : (
                   Object.entries(sourceSummary.byState || {}).map(([state, count]) => (
                     <Badge key={state} className={state === 'running' ? vigilClasses.badgeSuccess : state === 'degraded' || state === 'error' ? vigilClasses.badgeWarning : vigilClasses.badgeInfo}>
@@ -468,10 +484,10 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
             </div>
 
             <div>
-              <p className={`text-xs mb-2 ${vigilClasses.textMuted}`}>By Kind</p>
+              <p className={`text-xs mb-2 ${vigilClasses.textMuted}`}>{t('health.byKind')}</p>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(sourceSummary.byKind || {}).length === 0 ? (
-                  <Badge className={vigilClasses.badgeInfo}>No source kinds recorded</Badge>
+                  <Badge className={vigilClasses.badgeInfo}>{t('health.noKinds')}</Badge>
                 ) : (
                   Object.entries(sourceSummary.byKind || {}).map(([kind, count]) => (
                     <Badge key={kind} className={vigilClasses.badgeInfo}>
@@ -486,30 +502,30 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
 
         <Card className={vigilClasses.card}>
           <CardHeader>
-            <CardTitle className={vigilClasses.textPrimary}>Incident Activity</CardTitle>
-            <CardDescription>Active incident mix and inference latency samples currently reported by the backend.</CardDescription>
+            <CardTitle className={vigilClasses.textPrimary}>{t('health.incidentActivity')}</CardTitle>
+            <CardDescription>{t('health.incidentActivityDesc')}</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
             <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
               <div className={`rounded-lg border ${vigilClasses.border} p-3`}>
-                <p className={`text-xs ${vigilClasses.textMuted}`}>Active</p>
+                <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.active')}</p>
                 <p className={`text-lg text-red-600 dark:text-red-400`}>{Number(incidentSummary.active || 0)}</p>
               </div>
               <div className={`rounded-lg border ${vigilClasses.border} p-3`}>
-                <p className={`text-xs ${vigilClasses.textMuted}`}>Inference Avg</p>
+                <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.inferenceAvg')}</p>
                 <p className={`text-lg text-cyan-600 dark:text-cyan-400`}>{Number(inferenceSummary.averageLatencyMs || 0)}ms</p>
               </div>
               <div className={`rounded-lg border ${vigilClasses.border} p-3`}>
-                <p className={`text-xs ${vigilClasses.textMuted}`}>Inference Max</p>
+                <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.inferenceMax')}</p>
                 <p className={`text-lg ${vigilClasses.textPrimary}`}>{Number(inferenceSummary.maxLatencyMs || 0)}ms</p>
               </div>
             </div>
 
             <div>
-              <p className={`text-xs mb-2 ${vigilClasses.textMuted}`}>Active Incidents By Type</p>
+              <p className={`text-xs mb-2 ${vigilClasses.textMuted}`}>{t('health.activeByType')}</p>
               <div className="flex flex-wrap gap-2">
                 {Object.entries(incidentSummary.activeByType || {}).length === 0 ? (
-                  <Badge className={vigilClasses.badgeInfo}>No active incidents</Badge>
+                  <Badge className={vigilClasses.badgeInfo}>{t('health.noActiveIncidents')}</Badge>
                 ) : (
                   Object.entries(incidentSummary.activeByType || {}).map(([type, count]) => (
                     <Badge key={type} className={type === 'fire' ? vigilClasses.badgeWarning : vigilClasses.badgeDanger}>
@@ -521,10 +537,10 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
             </div>
 
             <div>
-              <p className={`text-xs mb-2 ${vigilClasses.textMuted}`}>Inference Samples</p>
+              <p className={`text-xs mb-2 ${vigilClasses.textMuted}`}>{t('health.inferenceSamples')}</p>
               <p className={`text-sm ${vigilClasses.textSecondary}`}>
-                Camera samples: {Number(inferenceSummary.cameraLatencyMs?.sampleCount || 0)}
-                {' '}| Model tasks: {Number(Object.keys(inferenceSummary.modelLatencyMs?.byTask || {}).length)}
+                {t('health.cameraSamples')}: {Number(inferenceSummary.cameraLatencyMs?.sampleCount || 0)}
+                {' '}| {t('health.modelTasks')}: {Number(Object.keys(inferenceSummary.modelLatencyMs?.byTask || {}).length)}
               </p>
             </div>
           </CardContent>
@@ -533,8 +549,8 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
 
       <Card className={vigilClasses.card}>
         <CardHeader>
-          <CardTitle className={vigilClasses.textPrimary}>Detector Registry</CardTitle>
-          <CardDescription>Live model health, artifact readiness, and fire enablement controls.</CardDescription>
+          <CardTitle className={vigilClasses.textPrimary}>{t('health.detectorRegistry')}</CardTitle>
+          <CardDescription>{t('health.detectorRegistryDesc')}</CardDescription>
         </CardHeader>
         <CardContent>
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
@@ -559,11 +575,11 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
                         <div className="flex flex-wrap items-center gap-2">
                           <p className={vigilClasses.textPrimary}>{model.name}</p>
                           <Badge className={styles.badge}>{meta.label}</Badge>
-                          <Badge className={getStatusColor(status)}>{status}</Badge>
+                          <Badge className={getStatusColor(status)}>{statusText(status)}</Badge>
                         </div>
                         <p className={`text-xs ${vigilClasses.textMuted} mt-1`}>
-                          Runtime: {model.runtime}
-                          {typeof model.threshold === 'number' ? ` | Threshold ${model.threshold.toFixed(2)}` : ''}
+                          {t('health.runtime')}: {model.runtime}
+                          {typeof model.threshold === 'number' ? ` | ${t('health.threshold')} ${model.threshold.toFixed(2)}` : ''}
                         </p>
                       </div>
                     </div>
@@ -576,33 +592,33 @@ export function SystemHealthView({ role }: SystemHealthViewProps = {}) {
                         disabled={updatingModelId === model.id}
                         className={model.enabled ? 'border-orange-500/40 text-orange-500 hover:bg-orange-500/10' : 'bg-orange-600 hover:bg-orange-700 text-white'}
                       >
-                        {updatingModelId === model.id ? 'Updating...' : model.enabled ? 'Disable Fire' : 'Enable Fire'}
+                        {updatingModelId === model.id ? t('health.updating') : model.enabled ? t('health.disableFire') : t('health.enableFire')}
                       </Button>
                     )}
                   </div>
 
                   <div className="grid grid-cols-2 gap-3 mt-4">
                     <div>
-                      <p className={`text-xs ${vigilClasses.textMuted}`}>Predictions</p>
+                      <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.predictions')}</p>
                       <p className={`text-sm ${vigilClasses.textSecondary}`}>{Number(modelStats?.totalPredictions || 0)}</p>
                     </div>
                     <div>
-                      <p className={`text-xs ${vigilClasses.textMuted}`}>Loadable</p>
-                      <p className={`text-sm ${vigilClasses.textSecondary}`}>{model.loadable ? 'Yes' : 'No'}</p>
+                      <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.loadable')}</p>
+                      <p className={`text-sm ${vigilClasses.textSecondary}`}>{model.loadable ? t('health.yes') : t('health.no')}</p>
                     </div>
                     <div>
-                      <p className={`text-xs ${vigilClasses.textMuted}`}>Enabled</p>
-                      <p className={`text-sm ${vigilClasses.textSecondary}`}>{model.enabled ? 'Yes' : 'No'}</p>
+                      <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.enabled')}</p>
+                      <p className={`text-sm ${vigilClasses.textSecondary}`}>{model.enabled ? t('health.yes') : t('health.no')}</p>
                     </div>
                     <div>
-                      <p className={`text-xs ${vigilClasses.textMuted}`}>Benchmark</p>
+                      <p className={`text-xs ${vigilClasses.textMuted}`}>{t('health.benchmark')}</p>
                       <p className={`text-sm ${vigilClasses.textSecondary}`}>{model.benchmark_report || 'n/a'}</p>
                     </div>
                   </div>
 
                   {Array.isArray(model.validation_errors) && model.validation_errors.length > 0 && (
                     <div className={`mt-4 rounded-lg p-3 border ${styles.notificationBorder}`}>
-                      <p className={`text-xs font-semibold ${styles.notificationIconText}`}>Validation Notes</p>
+                      <p className={`text-xs font-semibold ${styles.notificationIconText}`}>{t('health.validationNotes')}</p>
                       <p className={`text-xs ${vigilClasses.textMuted} mt-1`}>
                         {String(model.validation_errors[0])}
                       </p>

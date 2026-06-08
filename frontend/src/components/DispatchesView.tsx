@@ -18,6 +18,7 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import type { Incident } from '../hooks/useRealtimeIncidents';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
+import { useI18n } from '../i18n/I18nProvider';
 
 interface DispatchesViewProps {
   role: 'admin' | 'officer' | 'security';
@@ -47,13 +48,15 @@ export function DispatchesView({
   role,
   incidents,
   resolvedIncidents = [],
-  title = 'Active Missions',
+  title,
   onResolve,
   onConfirm,
   onReject,
   onDismissAll,
   onIncidentClick,
 }: DispatchesViewProps) {
+  const { t } = useI18n();
+  const resolvedTitle = title ?? t('incidents.activeMissions');
   const sortIncidents = (list: Incident[]) => [...list].sort((a, b) => {
     if (a.severity === 'critical' && b.severity !== 'critical') return -1;
     if (b.severity === 'critical' && a.severity !== 'critical') return 1;
@@ -73,10 +76,10 @@ export function DispatchesView({
               <Shield className="h-6 w-6 text-blue-400" />
             </div>
             <div>
-              <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
+              <h1 className="text-2xl font-bold tracking-tight">{resolvedTitle}</h1>
               {showSplitView && (
                 <p className="mt-1 text-sm font-semibold uppercase tracking-wider text-blue-400">
-                  Active Missions
+                  {t('incidents.activeMissions')}
                 </p>
               )}
             </div>
@@ -89,7 +92,7 @@ export function DispatchesView({
               className="border-red-200 text-red-500 hover:bg-red-50 dark:border-red-900/30 dark:hover:bg-red-950/20"
             >
               <XCircle className="mr-2 h-4 w-4" />
-              Dismiss All
+              {t('incidents.dismissAll')}
             </Button>
           )}
         </div>
@@ -112,8 +115,8 @@ export function DispatchesView({
           {sortedActive.length === 0 && (
             <div className="col-span-full flex flex-col items-center justify-center rounded-xl border-2 border-dashed border-gray-200 bg-white/50 p-12 text-center backdrop-blur-sm dark:border-gray-800 dark:bg-black/20">
               <Shield className="mb-4 h-12 w-12 text-gray-300 dark:text-gray-700" />
-              <h3 className="text-lg font-medium text-gray-500">No active dispatches</h3>
-              <p className="text-gray-400">You have no active missions at this time.</p>
+              <h3 className="text-lg font-medium text-gray-500">{t('dispatches.noActive')}</h3>
+              <p className="text-gray-400">{t('dispatches.noActiveDesc')}</p>
             </div>
           )}
         </div>
@@ -126,7 +129,7 @@ export function DispatchesView({
               <CheckCircle className="h-5 w-5 text-green-500" />
             </div>
             <h2 className="text-xl font-bold tracking-tight text-gray-700 dark:text-gray-300">
-              Closed Missions
+              {t('dispatches.closedMissions')}
             </h2>
           </div>
 
@@ -159,6 +162,7 @@ function MissionCard({
   onClick,
   isDisabled = false,
 }: MissionCardProps) {
+  const { t } = useI18n();
   const isCritical = incident.severity === 'critical';
   const isClosed = incident.status === 'resolved' || incident.status === 'rejected';
   const isAwaitingReview = incident.status === 'detected' || incident.status === 'active';
@@ -173,19 +177,19 @@ function MissionCard({
     incident.assigned_security
     || incident.dispatched_to?.[incident.dispatched_to.length - 1]?.user_name
     || incident.ack_by
-    || 'Unassigned';
+    || t('dispatches.unassigned');
 
   const statusBadge = isDisabled
     ? incident.status === 'rejected'
-      ? { label: 'REJECTED', className: 'border-slate-500/50 bg-slate-500/10 text-slate-300' }
-      : { label: 'RESOLVED', className: 'border-green-500/50 bg-green-500/10 text-green-400' }
+      ? { label: t('incidents.rejected'), className: 'border-slate-500/50 bg-slate-500/10 text-slate-300' }
+      : { label: t('incidents.resolved'), className: 'border-green-500/50 bg-green-500/10 text-green-400' }
     : incident.status === 'acknowledged'
-      ? { label: 'ACKNOWLEDGED', className: 'border-purple-500/50 bg-purple-500/10 text-purple-300' }
+      ? { label: t('incidents.acknowledged'), className: 'border-purple-500/50 bg-purple-500/10 text-purple-300' }
       : incident.status === 'dispatched'
-        ? { label: 'DISPATCHED', className: 'border-blue-500/50 bg-blue-500/10 text-blue-300' }
+        ? { label: t('incidents.dispatched'), className: 'border-blue-500/50 bg-blue-500/10 text-blue-300' }
         : incident.status === 'active'
-          ? { label: 'ACTIVE', className: 'border-red-500/50 bg-red-500/10 text-red-400' }
-          : { label: 'DETECTED', className: 'border-amber-500/50 bg-amber-500/10 text-amber-400' };
+          ? { label: t('incidents.active'), className: 'border-red-500/50 bg-red-500/10 text-red-400' }
+          : { label: t('incidents.detected'), className: 'border-amber-500/50 bg-amber-500/10 text-amber-400' };
 
   return (
     <motion.div
@@ -225,7 +229,7 @@ function MissionCard({
               </Badge>
               {isCritical && !isDisabled && (
                 <Badge variant="destructive" className="animate-pulse">
-                  CRITICAL
+                  {t('severity.critical')}
                 </Badge>
               )}
             </div>
@@ -249,7 +253,7 @@ function MissionCard({
               </div>
               <div className="text-right">
                 <div className="text-2xl font-black text-gray-200">{incident.confidence}%</div>
-                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">Confidence</div>
+                <div className="text-[10px] uppercase tracking-widest text-muted-foreground">{t('dispatches.confidence')}</div>
               </div>
             </div>
 
@@ -258,7 +262,7 @@ function MissionCard({
                 <User className="h-5 w-5 text-slate-300" />
               </div>
               <div>
-                <p className="text-xs uppercase tracking-wider text-muted-foreground">Assigned Unit</p>
+                <p className="text-xs uppercase tracking-wider text-muted-foreground">{t('dispatches.assignedUnit')}</p>
                 <p className="text-sm font-semibold">{assignedResponder}</p>
               </div>
               {incident.status === 'dispatched' && (
@@ -286,12 +290,12 @@ function MissionCard({
                     {incident.status === 'rejected' ? (
                       <>
                         <XCircle className="mr-2 h-4 w-4" />
-                        Incident Rejected
+                        {t('dispatches.incidentRejected')}
                       </>
                     ) : (
                       <>
                         <CheckCircle className="mr-2 h-4 w-4" />
-                        Incident Resolved
+                        {t('dispatches.incidentResolved')}
                       </>
                     )}
                   </Button>
@@ -305,7 +309,7 @@ function MissionCard({
                       }}
                     >
                       <CheckCircle className="mr-2 h-4 w-4" />
-                      Resolve
+                      {t('common.resolve')}
                     </Button>
                     <Button
                       variant="outline"
@@ -316,7 +320,7 @@ function MissionCard({
                       }}
                     >
                       <XCircle className="mr-2 h-4 w-4" />
-                      Reject
+                      {t('common.reject')}
                     </Button>
                   </>
                 )
@@ -331,7 +335,7 @@ function MissionCard({
                       onClick?.();
                     }}
                   >
-                    View Incident <ChevronRight className="ml-1 h-4 w-4" />
+                    {t('dispatches.viewIncident')} <ChevronRight className="ml-1 h-4 w-4" />
                   </Button>
                   {!isClosed && isAwaitingReview && onConfirm && (
                     <Button
@@ -343,7 +347,7 @@ function MissionCard({
                       }}
                     >
                       <CheckCircle className="mr-2 h-4 w-4" />
-                      Verify
+                      {t('common.verify')}
                     </Button>
                   )}
                   {!isClosed && isAwaitingReview && onReject && (
@@ -357,7 +361,7 @@ function MissionCard({
                       }}
                     >
                       <XCircle className="mr-2 h-4 w-4" />
-                      False Alarm
+                      {t('common.falseAlarm')}
                     </Button>
                   )}
                   {!isClosed && isAssigned && onResolve && (
@@ -370,7 +374,7 @@ function MissionCard({
                       }}
                     >
                       <CheckCircle className="mr-2 h-4 w-4" />
-                      Resolve
+                      {t('common.resolve')}
                     </Button>
                   )}
                   {!isClosed && isAssigned && onResolve && (
@@ -384,7 +388,7 @@ function MissionCard({
                       }}
                     >
                       <XCircle className="mr-2 h-4 w-4" />
-                      Reject
+                      {t('common.reject')}
                     </Button>
                   )}
                 </>

@@ -25,6 +25,7 @@ import { ReportViewer } from './ReportViewer';
 
 import { Report } from '../data/reportsData';
 import { deleteReport, downloadReportFile, fetchReportById, fetchReports } from '../utils/reportsApi';
+import { useI18n } from '../i18n/I18nProvider';
 
 function parseReportDate(value: string): Date | null {
   const parsed = new Date(value);
@@ -32,6 +33,8 @@ function parseReportDate(value: string): Date | null {
 }
 
 export function OfficerReports() {
+  const { t } = useI18n();
+  const typeLabel = (type: string) => t(`reports.type${type.charAt(0).toUpperCase()}${type.slice(1)}`) || type;
   const [reports, setReports] = useState<Report[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [backendConnected, setBackendConnected] = useState(true);
@@ -59,7 +62,7 @@ export function OfficerReports() {
     } catch {
       setBackendConnected(false);
       if (showFailureToast) {
-        toast.error('Reports API unavailable.');
+        toast.error(t('reports.apiUnavailable'));
       }
     } finally {
       setIsLoading(false);
@@ -83,8 +86,8 @@ export function OfficerReports() {
   const reportTypes = [
     {
       id: 'incidents',
-      title: 'Incident Report',
-      description: 'Incident summaries, trends, and status breakdowns',
+      title: t('reports.cardIncidentsTitle'),
+      description: t('reports.cardIncidentsDesc'),
       icon: FileText,
       count: reports.filter(r => r.type === 'incidents' || r.type === 'fire').length,
       color: 'text-red-500 dark:text-red-400',
@@ -93,8 +96,8 @@ export function OfficerReports() {
     },
     {
       id: 'fire',
-      title: 'Fire Incident Report',
-      description: 'Fire alerts, evidence clips, and detector health snapshots',
+      title: t('reports.cardFireTitle'),
+      description: t('reports.cardFireDesc'),
       icon: Flame,
       count: reports.filter(r => r.type === 'fire').length,
       color: 'text-orange-600 dark:text-orange-400',
@@ -103,8 +106,8 @@ export function OfficerReports() {
     },
     {
       id: 'analytics',
-      title: 'Analytics Report',
-      description: 'Performance analytics and operational insights',
+      title: t('reports.cardAnalyticsTitle'),
+      description: t('reports.cardAnalyticsDesc'),
       icon: BarChart3,
       count: reports.filter(r => r.type === 'analytics').length,
       color: 'text-amber-600 dark:text-amber-400',
@@ -113,8 +116,8 @@ export function OfficerReports() {
     },
     {
       id: 'cameras',
-      title: 'Camera Status Report',
-      description: 'Camera health status, uptime statistics, and maintenance schedules',
+      title: t('reports.cardCamerasTitle'),
+      description: t('reports.cardCamerasDesc'),
       icon: Camera,
       count: reports.filter(r => r.type === 'cameras').length,
       color: 'text-blue-600 dark:text-blue-400',
@@ -167,9 +170,9 @@ export function OfficerReports() {
     try {
       await deleteReport(id);
       setReports((previous) => previous.filter((report) => report.id !== id));
-      toast.success('Report deleted');
+      toast.success(t('reports.deletedOk'));
     } catch {
-      toast.error('Failed to delete report');
+      toast.error(t('reports.deleteFail'));
     }
   };
 
@@ -185,9 +188,9 @@ export function OfficerReports() {
       link.click();
       document.body.removeChild(link);
       URL.revokeObjectURL(url);
-      toast.success(`Downloaded ${report.title}`);
+      toast.success(t('reports.downloadedOk', { title: report.title }));
     } catch {
-      toast.error('Failed to download report');
+      toast.error(t('reports.downloadFail'));
     }
   };
 
@@ -199,7 +202,7 @@ export function OfficerReports() {
       const data = await fetchReportById(report.id);
       setViewedReportData(data);
     } catch {
-      toast.error('Failed to open report');
+      toast.error(t('reports.openFail'));
       setViewedReportData(null);
     } finally {
       setIsLoadingReportData(false);
@@ -209,12 +212,12 @@ export function OfficerReports() {
   const handleShareReport = (report: Report) => {
     const shareText = `${report.title} (${report.id})`;
     navigator.clipboard?.writeText(shareText).catch(() => undefined);
-    toast.success("Report reference copied to clipboard");
+    toast.success(t('reports.shareCopied'));
   };
 
   const handleExportReports = () => {
     if (filteredReports.length === 0) {
-      toast.error('No reports available to export');
+      toast.error(t('reports.noExport'));
       return;
     }
 
@@ -245,7 +248,7 @@ export function OfficerReports() {
     link.click();
     document.body.removeChild(link);
     URL.revokeObjectURL(url);
-    toast.success('Reports export downloaded');
+    toast.success(t('reports.exportOk'));
   };
 
   const resetFilters = () => {
@@ -308,29 +311,29 @@ export function OfficerReports() {
 
       <div className="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h2 className={`text-3xl mb-2 ${vigilClasses.textPrimary}`}>Reports</h2>
-          <p className={vigilClasses.textMuted}>Generate and manage incident, analytics, fire, and camera reports</p>
+          <h2 className={`text-3xl mb-2 ${vigilClasses.textPrimary}`}>{t('reports.officerTitle')}</h2>
+          <p className={vigilClasses.textMuted}>{t('reports.officerHeaderSub')}</p>
           <div className="mt-2 flex items-center gap-3 text-xs">
             <span className={`inline-flex items-center gap-1.5 ${backendConnected ? 'text-green-600 dark:text-green-400' : 'text-amber-600 dark:text-amber-400'}`}>
               {backendConnected ? <Wifi className="w-3.5 h-3.5" /> : <WifiOff className="w-3.5 h-3.5" />}
-              {backendConnected ? 'Reports API Connected' : 'Reports API Degraded'}
+              {backendConnected ? t('reports.apiConnected') : t('reports.apiDegraded')}
             </span>
-            <span className={vigilClasses.textMuted}>Last sync: {lastSuccessAt || 'Not synced yet'}</span>
+            <span className={vigilClasses.textMuted}>{t('reports.lastSync')}: {lastSuccessAt || t('reports.notSynced')}</span>
           </div>
         </div>
 
         <div className="flex gap-3">
           <Button variant="outline" className="px-4 gap-2" onClick={() => loadReports(true)} disabled={isLoading}>
             <RefreshCw className={`w-4 h-4 ${isLoading ? 'animate-spin' : ''}`} />
-            Retry Sync
+            {t('reports.retrySync')}
           </Button>
           <Button className="bg-green-600 hover:bg-green-700 text-white px-6" onClick={handleExportReports}>
             <Download className="w-4 h-4 mr-2" />
-            Export Reports
+            {t('reports.exportReports')}
           </Button>
           <Button className="bg-amber-600 hover:bg-amber-700 text-white px-6" onClick={() => handleOpenGenerateModal('incidents')}>
             <FileBarChart className="w-4 h-4 mr-2" />
-            Generate Report
+            {t('reports.generateReport')}
           </Button>
         </div>
       </div>
@@ -339,43 +342,43 @@ export function OfficerReports() {
         <div className="flex flex-col gap-4">
           <div className="flex items-center gap-2 mb-2">
             <Filter className="w-5 h-5 text-amber-600 dark:text-amber-400" />
-            <h3 className={`text-lg ${vigilClasses.textPrimary}`}>Filters</h3>
+            <h3 className={`text-lg ${vigilClasses.textPrimary}`}>{t('reports.filters')}</h3>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-5 gap-4">
             <div>
-              <label className={`text-sm mb-2 block ${vigilClasses.textMuted}`}>Report Type</label>
+              <label className={`text-sm mb-2 block ${vigilClasses.textMuted}`}>{t('reports.reportType')}</label>
               <select value={reportType} onChange={(e) => setReportType(e.target.value)} className={`w-full px-3 py-2 rounded-lg border ${vigilClasses.border} ${vigilClasses.bgCard} ${vigilClasses.textPrimary} focus:outline-none focus:ring-2 focus:ring-amber-500`}>
-                <option value="all">All Reports</option>
-                <option value="incidents">Incidents</option>
-                <option value="fire">Fire</option>
-                <option value="analytics">Analytics</option>
-                <option value="cameras">Cameras</option>
+                <option value="all">{t('reports.allReports')}</option>
+                <option value="incidents">{t('reports.typeIncidents')}</option>
+                <option value="fire">{t('reports.typeFire')}</option>
+                <option value="analytics">{t('reports.typeAnalytics')}</option>
+                <option value="cameras">{t('reports.typeCameras')}</option>
               </select>
             </div>
 
             <div>
-              <label className={`text-sm mb-2 block ${vigilClasses.textMuted}`}>Date From</label>
+              <label className={`text-sm mb-2 block ${vigilClasses.textMuted}`}>{t('reports.dateFrom')}</label>
               <input type="date" value={dateFrom} onChange={(e) => setDateFrom(e.target.value)} className={`w-full px-3 py-2 rounded-lg border ${vigilClasses.border} ${vigilClasses.bgCard} ${vigilClasses.textPrimary} focus:outline-none focus:ring-2 focus:ring-amber-500`} />
             </div>
 
             <div>
-              <label className={`text-sm mb-2 block ${vigilClasses.textMuted}`}>Date To</label>
+              <label className={`text-sm mb-2 block ${vigilClasses.textMuted}`}>{t('reports.dateTo')}</label>
               <input type="date" value={dateTo} onChange={(e) => setDateTo(e.target.value)} className={`w-full px-3 py-2 rounded-lg border ${vigilClasses.border} ${vigilClasses.bgCard} ${vigilClasses.textPrimary} focus:outline-none focus:ring-2 focus:ring-amber-500`} />
             </div>
 
             <div>
-              <label className={`text-sm mb-2 block ${vigilClasses.textMuted}`}>Status</label>
+              <label className={`text-sm mb-2 block ${vigilClasses.textMuted}`}>{t('reports.statusFilter')}</label>
               <select value={statusFilter} onChange={(e) => setStatusFilter(e.target.value)} className={`w-full px-3 py-2 rounded-lg border ${vigilClasses.border} ${vigilClasses.bgCard} ${vigilClasses.textPrimary} focus:outline-none focus:ring-2 focus:ring-amber-500`}>
-                <option value="all">All</option>
-                <option value="completed">Completed</option>
-                <option value="processing">Processing</option>
+                <option value="all">{t('reports.statusAll')}</option>
+                <option value="completed">{t('reports.statusCompleted')}</option>
+                <option value="processing">{t('reports.statusProcessing')}</option>
               </select>
             </div>
 
             <div className="flex items-end">
               <Button className="w-full bg-amber-600 hover:bg-amber-700 text-white" onClick={resetFilters}>
-                Reset Filters
+                {t('reports.resetFilters')}
               </Button>
             </div>
           </div>
@@ -383,7 +386,7 @@ export function OfficerReports() {
       </Card>
 
       <div>
-        <h3 className={`text-xl mb-4 ${vigilClasses.textPrimary}`}>Report Types</h3>
+        <h3 className={`text-xl mb-4 ${vigilClasses.textPrimary}`}>{t('reports.reportTypes')}</h3>
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
           {reportTypes.map((rt, index) => {
             const Icon = rt.icon;
@@ -403,7 +406,7 @@ export function OfficerReports() {
                     setReportType(rt.id);
                     handleOpenGenerateModal(mapIdToTab(rt.id));
                   }}>
-                    Generate Report
+                    {t('reports.generateReport')}
                   </Button>
                 </Card>
               </motion.div>
@@ -412,19 +415,19 @@ export function OfficerReports() {
         </div>
       </div>
 
-      {isLoading && <p className={`text-sm mb-3 ${vigilClasses.textMuted}`}>Loading reports from backend...</p>}
+      {isLoading && <p className={`text-sm mb-3 ${vigilClasses.textMuted}`}>{t('reports.loading')}</p>}
 
       <Card className={`${vigilClasses.card} overflow-hidden`}>
         <div className="overflow-x-auto">
           <table className="w-full">
             <thead>
               <tr className={`border-b ${vigilClasses.border}`}>
-                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>Report</th>
-                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>Type</th>
-                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>Status</th>
-                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>Generated</th>
-                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>Size</th>
-                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>Actions</th>
+                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>{t('reports.thReport')}</th>
+                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>{t('reports.thType')}</th>
+                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>{t('reports.thStatus')}</th>
+                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>{t('reports.thGenerated')}</th>
+                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>{t('reports.thSize')}</th>
+                <th className={`text-left p-4 ${vigilClasses.textMuted}`}>{t('reports.thActions')}</th>
               </tr>
             </thead>
             <tbody>
@@ -433,8 +436,8 @@ export function OfficerReports() {
                   <tr>
                     <td colSpan={6} className="p-8 text-center">
                       <FileText className={`w-12 h-12 mx-auto mb-3 ${vigilClasses.textMuted}`} />
-                      <p className={`text-lg ${vigilClasses.textPrimary}`}>No reports found</p>
-                      <p className={`text-sm ${vigilClasses.textMuted}`}>Generate your first report to get started</p>
+                      <p className={`text-lg ${vigilClasses.textPrimary}`}>{t('reports.none')}</p>
+                      <p className={`text-sm ${vigilClasses.textMuted}`}>{t('reports.officerNoneHint')}</p>
                     </td>
                   </tr>
                 ) : (
@@ -453,14 +456,14 @@ export function OfficerReports() {
                             </div>
                           </div>
                         </td>
-                        <td className="p-4"><Badge className={getTypeBadgeColor(report.type)}>{report.type}</Badge></td>
+                        <td className="p-4"><Badge className={getTypeBadgeColor(report.type)}>{typeLabel(report.type)}</Badge></td>
                         <td className="p-4">
                           {report.status === 'completed' ? (
-                            <Badge className="bg-green-500/20 text-green-600 dark:text-green-400 border-green-500/30">Completed</Badge>
+                            <Badge className="bg-green-500/20 text-green-600 dark:text-green-400 border-green-500/30">{t('reports.statusCompleted')}</Badge>
                           ) : (
                             <Badge className="bg-amber-500/20 text-amber-600 dark:text-amber-400 border-amber-500/30">
                               <div className="w-2 h-2 bg-amber-600 dark:bg-amber-400 rounded-full animate-pulse mr-1.5" />
-                              Processing
+                              {t('reports.statusProcessing')}
                             </Badge>
                           )}
                         </td>
@@ -472,11 +475,11 @@ export function OfficerReports() {
                               <>
                                 <Button size="sm" variant="outline" className="border-amber-600 text-amber-600 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-950/30" onClick={() => handleDownloadReport(report)}>
                                   <Download className="w-3 h-3 mr-1" />
-                                  Download
+                                  {t('reports.download')}
                                 </Button>
                                 <Button variant="outline" className={vigilClasses.border + ' hover:' + vigilClasses.bgCard} onClick={() => handleViewReport(report)}>
                                   <Eye className="w-3 h-3 mr-1" />
-                                  View
+                                  {t('reports.view')}
                                 </Button>
                                 <Button size="sm" variant="outline" className={vigilClasses.border + ' hover:' + vigilClasses.bgCard} onClick={() => handleShareReport(report)}>
                                   <Share2 className="w-3 h-3" />
@@ -486,7 +489,7 @@ export function OfficerReports() {
                                 </Button>
                               </>
                             )}
-                            {report.status === 'processing' && <span className={`text-sm ${vigilClasses.textMuted}`}>Generating...</span>}
+                            {report.status === 'processing' && <span className={`text-sm ${vigilClasses.textMuted}`}>{t('reports.generating')}</span>}
                           </div>
                         </td>
                       </motion.tr>
