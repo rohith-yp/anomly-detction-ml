@@ -2,6 +2,8 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 import html2canvas from 'html2canvas';
 
+import { appendMediaToken, buildAuthHeaders } from './api';
+
 // Types
 interface Incident {
   id: string;
@@ -330,7 +332,11 @@ export const downloadVideoClip = async (
   timestamp: string
 ): Promise<void> => {
   try {
-    const response = await fetch(videoUrl);
+    // Media endpoints require auth; send the bearer header (and a ?token=
+    // fallback) so evidence downloads don't 401.
+    const response = await fetch(appendMediaToken(videoUrl), {
+      headers: buildAuthHeaders(),
+    });
 
     if (!response.ok) {
       throw new Error(`Failed to fetch video: ${response.statusText}`);

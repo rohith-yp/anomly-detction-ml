@@ -1,7 +1,6 @@
 import { useState, useEffect, lazy, Suspense } from "react";
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { LoginScreen } from "./components/LoginScreen";
-import { ModernSecurityLayout } from "./components/ModernSecurityLayout";
 import { Toaster } from "./components/ui/sonner";
 import { ThemeProvider } from "./components/ThemeProvider";
 import { VigilRealtimeProvider } from "./providers/VigilRealtimeProvider";
@@ -15,6 +14,13 @@ import { toast } from "sonner";
 // of the marketing components on first paint.
 const LandingPage = lazy(() =>
   import("./components/landing/LandingPage").then((mod) => ({ default: mod.LandingPage })),
+);
+
+// The operator shell (and its heavy view tree: charts, hls.js, pdf/export libs)
+// is the bulk of the bundle. Lazy-load it so the login screen and first paint
+// stay small; it only loads once a user is authenticated.
+const ModernSecurityLayout = lazy(() =>
+  import("./components/ModernSecurityLayout").then((mod) => ({ default: mod.ModernSecurityLayout })),
 );
 
 function RouteFallback() {
@@ -209,14 +215,16 @@ function SecurityApp() {
   return (
     <>
       <VigilRealtimeProvider>
-        <ModernSecurityLayout
-          role={currentRole}
-          onLogout={handleLogout}
-          onNavigate={setCurrentView}
-          currentView={currentView}
-          userName={userName}
-          userId={userId}
-        />
+        <Suspense fallback={<RouteFallback />}>
+          <ModernSecurityLayout
+            role={currentRole}
+            onLogout={handleLogout}
+            onNavigate={setCurrentView}
+            currentView={currentView}
+            userName={userName}
+            userId={userId}
+          />
+        </Suspense>
       </VigilRealtimeProvider>
       <Toaster position="top-right" className="mt-16" closeButton />
     </>
