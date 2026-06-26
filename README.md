@@ -31,7 +31,7 @@ git lfs pull
 
 ## Quick start with Docker
 
-The fastest way to run the full stack end-to-end:
+The fastest way to run the full stack:
 
 ```bash
 cp .env.example .env          # fill in AUTH_SECRET_KEY, DB settings, etc.
