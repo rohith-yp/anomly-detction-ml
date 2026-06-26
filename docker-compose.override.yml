@@ -1,0 +1,46 @@
+name: vigil
+
+# HTTPS edge for the EC2 single-box deployment. Caddy terminates TLS on
+# 443 (auto Let's Encrypt for the DuckDNS domain) and reverse-proxies to the
+# bundled nginx frontend. Chain is: Caddy -> nginx -> backend, so the backend
+# runs with TRUSTED_PROXY_COUNT=2 (set in .env).
+services:
+  backend:
+    # The image runs as the non-root `vigil` user with no writable home, so
+    # PyTorch/torchvision (crash MobileNet backbone), Ultralytics, matplotlib and
+    # fontconfig fail to write their caches under /home/vigil. Point every cache
+    # at /tmp so all five detectors load cleanly.
+    environment:
+      HOME: /tmp
+      XDG_CACHE_HOME: /tmp/.cache
+      XDG_CONFIG_HOME: /tmp/.config
+      MPLCONFIGDIR: /tmp/.mpl
+      TORCH_HOME: /tmp/.torch
+      YOLO_CONFIG_DIR: /tmp/.ultralytics
+      # The demo footage tree is excluded from the image (.dockerignore) and the
+      # media volume starts empty, so the bundled-video sync found 0 clips. The
+      # raw footage also has heavy duplication (35 files / 13 unique), which made
+      # different cameras show identical clips. runtime/curated-library holds ONE
+      # file per unique clip (built by runtime/build-curated.sh), named so
+      # violence_*/crash_* map to the right detector cameras. Point the scanner
+      # at only that dir so every camera gets a distinct video.
+      BUNDLED_VIDEO_LIBRARY_DIRS: "bundled-library/curated"
+    volumes:
+      - ./runtime/curated-library:/app/bundled-library/curated:ro
+  caddy:
+    image: caddy:2-alpine
+    container_name: vigil-caddy
+    restart: unless-stopped
+    depends_on:
+      - frontend
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./runtime/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy-data:/data
+      - caddy-config:/config
+
+volumes:
+  caddy-data:
+  caddy-config:

@@ -54,6 +54,10 @@ backend/media/uploads/*
 backend/media/incidents/*
 !backend/media/incidents/.gitkeep
 
+# Deployment secrets (generated locally, never commit)
+runtime/.deploy-secrets.json
+runtime/.env.deploy
+
 # Local agent/editor config (not part of the app)
 .claude/
 .vscode/

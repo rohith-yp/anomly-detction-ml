@@ -1,0 +1,10 @@
+{
+	email abdalaalaa17@gmail.com
+}
+
+vigil-nu.duckdns.org {
+	encode gzip
+	# Front the bundled nginx SPA (which itself proxies /api, /socket.io, /videos
+	# to the backend). Caddy auto-provisions and renews a Let's Encrypt cert.
+	reverse_proxy frontend:80
+}
