@@ -27,6 +27,7 @@ backend/__pycache__/
 # NEVER baked into the deployed image (privacy + ~176MB of bloat). The AWS
 # headline demo is the live webcam path, which does not need these. To run the
 # bundled-clip demo on AWS, provide clips via the media mount / S3 instead.
+backend/media/
 backend/media/violence/
 backend/media/crash/
 backend/data/retraining/
