@@ -37,6 +37,7 @@ import {
   type GroqCameraReport,
 } from '../utils/groqReporter';
 import { announceCameraIncidentAlert, stopAllVoiceAlerts } from '../utils/alertAnnouncer';
+import { getSeverityTheme, resolveReportSeverity } from '../utils/severityTheme';
 import { useLiveStatus } from '../hooks/useLiveStatus';
 import { isAlertIncident } from '../utils/incidentMeta';
 import { useI18n } from '../i18n/I18nProvider';
@@ -550,9 +551,9 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                 const currentStatus = liveStatus?.status || camera.status;
                 const latestGroq = latestGroqByCamera[camera.id];
                 const isAnalyzingNow = analyzingCameraId === camera.id;
-                const needsAttention =
-                  camera.hasAlert ||
-                  Boolean(latestGroq?.needsAttention);
+                const effectiveSeverity = resolveReportSeverity(latestGroq, camera.hasAlert);
+                const severityTheme = getSeverityTheme(effectiveSeverity);
+                const needsAttention = severityTheme.isAnomaly;
 
                 return (
                   <motion.div
@@ -564,7 +565,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                     id={`camera-feed-${camera.id}`}
                     className={`relative cursor-pointer group rounded-md transition-all duration-300 xl:h-full xl:min-h-0 ${
                       needsAttention
-                        ? 'ring-4 ring-red-500/90 shadow-[0_0_24px_rgba(239,68,68,0.9)] z-10'
+                        ? severityTheme.gridOuterRingClass
                         : isAnalyzingNow
                           ? 'ring-2 ring-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.65)] z-10'
                           : selectedCamera === camera.id
@@ -575,10 +576,10 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                     <div
                       className={`relative aspect-video xl:aspect-auto xl:h-full overflow-hidden rounded-md bg-gradient-to-br ${
                         needsAttention
-                          ? 'from-red-950/60 to-red-900/60 border-2 border-red-500'
+                          ? severityTheme.gridInnerFrameClass
                           : isAnalyzingNow
                             ? 'from-cyan-950/40 to-gray-900 border-2 border-cyan-400'
-                            : 'from-gray-950 to-gray-900 border border-gray-800'
+                            : severityTheme.gridInnerFrameClass
                       }`}
                     >
                       <div className="pointer-events-none absolute inset-0">
@@ -637,8 +638,10 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                             />
                             <span className="font-mono text-xs font-semibold text-white">{camera.id}</span>
                             {needsAttention && (
-                              <span className="rounded bg-red-600 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white animate-pulse">
-                                Attention Needed
+                              <span
+                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide animate-pulse ${severityTheme.badgeClass}`}
+                              >
+                                {severityTheme.label} ANOMALY
                               </span>
                             )}
                             {!needsAttention && isAnalyzingNow && (
@@ -651,22 +654,26 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                       </div>
 
                       <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent p-1.5">
-                        {latestGroq && (
-                          <div
-                            className={`mb-1 truncate rounded px-1.5 py-0.5 text-[10px] font-medium ${
-                              needsAttention
-                                ? 'bg-red-600/90 text-white'
-                                : 'bg-cyan-950/80 text-cyan-200'
-                            }`}
-                            title={latestGroq.summary}
-                          >
-                            {needsAttention ? 'ALERT: ' : 'Status: '}
-                            {latestGroq.title}
-                            {needsAttention && latestGroq.dispatchedOfficers?.length > 0
-                              ? ` • Dispatched ${latestGroq.dispatchedOfficers[0].unitId}`
-                              : ''}
-                          </div>
-                        )}
+                        <div
+                          className={`mb-1 truncate rounded px-1.5 py-0.5 text-[10px] font-semibold ${severityTheme.gridOverlayBarClass}`}
+                          title={latestGroq?.summary || `${severityTheme.label}: ${camera.location}`}
+                        >
+                          <span className="mr-1 font-mono font-bold uppercase">
+                            [{severityTheme.label}]
+                          </span>
+                          {latestGroq ? (
+                            <>
+                              {latestGroq.title}
+                              {needsAttention && latestGroq.dispatchedOfficers?.length > 0
+                                ? ` • Dispatched ${latestGroq.dispatchedOfficers[0].unitId}`
+                                : ''}
+                            </>
+                          ) : needsAttention ? (
+                            `${camera.alertType || 'Anomaly'} detected`
+                          ) : (
+                            'No Anomaly — Monitoring'
+                          )}
+                        </div>
                         <div className="flex items-center justify-between text-xs">
                           <span className="truncate text-xs font-medium text-white/80">{camera.location}</span>
                           <span className="ml-1 font-mono text-xs text-cyan-400">

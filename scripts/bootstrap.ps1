@@ -163,6 +163,11 @@ $npmCmd = if ($env:OS -eq "Windows_NT" -and (Get-Command npm.cmd -ErrorAction Si
 Push-Location $frontendPath
 & $npmCmd install
 $npmExit = $LASTEXITCODE
+if ($npmExit -eq 0) {
+    Write-Host "Building frontend bundle for single-link serving..." -ForegroundColor Cyan
+    & $npmCmd run build
+    $npmExit = $LASTEXITCODE
+}
 Pop-Location
 if ($npmExit -ne 0) {
     exit $npmExit

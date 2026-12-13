@@ -31,6 +31,12 @@ import {
   type GroqReportScope,
   type GroqSeverity,
 } from '../utils/groqReporter';
+import {
+  getSeverityTheme,
+  resolveReportSeverity,
+  SEVERITY_ORDER,
+  SEVERITY_RANK,
+} from '../utils/severityTheme';
 import { playSecurityAlertChime, speakAnnouncement } from '../utils/alertAnnouncer';
 
 interface GroqIncidentPanelProps {
@@ -49,27 +55,6 @@ interface GroqIncidentPanelProps {
 }
 
 type PanelSection = 'analyser' | 'reports' | 'download';
-
-const SEVERITY_RANK: Record<GroqSeverity, number> = {
-  critical: 4,
-  high: 3,
-  medium: 2,
-  low: 1,
-  normal: 0,
-};
-
-function severityBadgeClass(severity: GroqSeverity, needsAttention: boolean): string {
-  if (!needsAttention || severity === 'normal') {
-    return 'bg-emerald-500/15 text-emerald-700 border-emerald-500/30 dark:text-emerald-300';
-  }
-  if (severity === 'critical') {
-    return 'bg-red-600 text-white border-red-500';
-  }
-  if (severity === 'high') {
-    return 'bg-orange-500 text-white border-orange-400';
-  }
-  return 'bg-amber-500/20 text-amber-800 border-amber-500/40 dark:text-amber-300';
-}
 
 function unitStatusBadgeClass(status: DispatchedOfficerUnit['status']): string {
   if (status === 'On Scene') {
@@ -96,6 +81,7 @@ export function GroqIncidentPanel({
   onClearReports,
 }: GroqIncidentPanelProps) {
   const [activeSection, setActiveSection] = useState<PanelSection>('analyser');
+  const [severityFilter, setSeverityFilter] = useState<'all' | GroqSeverity>('all');
   const [feedFilterCamera, setFeedFilterCamera] = useState<string>('all');
   const [alertsOnlyReports, setAlertsOnlyReports] = useState<boolean>(false);
 
@@ -108,9 +94,10 @@ export function GroqIncidentPanel({
   const priorityAlerts = useMemo(
     () =>
       Object.values(latestReportsByCamera)
-        .filter((item) => item.needsAttention)
+        .filter((item) => item.incidentDetected || item.needsAttention)
         .sort((a, b) => {
-          const rankDiff = SEVERITY_RANK[b.severity] - SEVERITY_RANK[a.severity];
+          const rankDiff =
+            SEVERITY_RANK[resolveReportSeverity(b)] - SEVERITY_RANK[resolveReportSeverity(a)];
           if (rankDiff !== 0) return rankDiff;
           return Date.parse(b.timestamp) - Date.parse(a.timestamp);
         }),
@@ -120,18 +107,64 @@ export function GroqIncidentPanel({
   const latestCameraSnapshots = useMemo(
     () =>
       cameras
-        .map((cam) => ({
-          camera: cam,
-          latest: latestReportsByCamera[cam.id] || null,
-        }))
+        .map((cam) => {
+          const latest = latestReportsByCamera[cam.id] || null;
+          const effectiveSeverity = resolveReportSeverity(latest, Boolean(cam.hasAlert));
+          return {
+            camera: cam,
+            latest,
+            effectiveSeverity,
+          };
+        })
         .sort((a, b) => {
-          const aAlert = a.latest?.incidentDetected || a.latest?.needsAttention ? 1 : 0;
-          const bAlert = b.latest?.incidentDetected || b.latest?.needsAttention ? 1 : 0;
-          if (aAlert !== bAlert) return bAlert - aAlert;
+          const rankDiff = SEVERITY_RANK[b.effectiveSeverity] - SEVERITY_RANK[a.effectiveSeverity];
+          if (rankDiff !== 0) return rankDiff;
           return a.camera.id.localeCompare(b.camera.id);
         }),
     [cameras, latestReportsByCamera],
   );
+
+  const severityCounts = useMemo(() => {
+    const counts: Record<GroqSeverity, number> = {
+      critical: 0,
+      high: 0,
+      medium: 0,
+      low: 0,
+      normal: 0,
+    };
+    for (const item of latestCameraSnapshots) {
+      counts[item.effectiveSeverity] += 1;
+    }
+    return counts;
+  }, [latestCameraSnapshots]);
+
+  const highestActiveSeverity = useMemo<GroqSeverity>(() => {
+    for (const level of SEVERITY_ORDER) {
+      if (level !== 'normal' && severityCounts[level] > 0) {
+        return level;
+      }
+    }
+    return 'normal';
+  }, [severityCounts]);
+
+  const highestSeverityTheme = getSeverityTheme(highestActiveSeverity);
+
+  const filteredCameraSnapshots = useMemo(() => {
+    if (severityFilter === 'all') {
+      return latestCameraSnapshots;
+    }
+    return latestCameraSnapshots.filter((item) => item.effectiveSeverity === severityFilter);
+  }, [latestCameraSnapshots, severityFilter]);
+
+  const filteredAnomalyAlerts = useMemo(() => {
+    if (severityFilter === 'all') {
+      return priorityAlerts;
+    }
+    if (severityFilter === 'normal') {
+      return [];
+    }
+    return priorityAlerts.filter((item) => resolveReportSeverity(item) === severityFilter);
+  }, [priorityAlerts, severityFilter]);
 
   const totalDispatchedUnits = useMemo(
     () => priorityAlerts.reduce((acc, alert) => acc + (alert.dispatchedOfficers?.length || 0), 0),
@@ -346,141 +379,212 @@ export function GroqIncidentPanel({
 
             {/* Full Scrollable Results for Analyser */}
             <div className="min-h-0 flex-1 space-y-2.5 overflow-y-auto pr-1">
-              {priorityAlerts.length > 0 ? (
-                <>
-                  <div className="text-xs font-bold uppercase tracking-wide text-red-600 dark:text-red-400">
-                    Attention Needed &amp; Dispatched Nearby Officers
+              {/* Always-Visible Severity-Based Anomaly Box */}
+              <div
+                data-testid="severity-anomaly-box"
+                className={`rounded-lg p-2.5 transition-colors ${highestSeverityTheme.panelContainerClass}`}
+              >
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Badge className={`px-2 py-0.5 text-[10px] font-bold ${highestSeverityTheme.badgeClass}`}>
+                      {highestActiveSeverity === 'normal'
+                        ? 'ALL NORMAL'
+                        : `${highestSeverityTheme.label} ANOMALY`}
+                    </Badge>
+                    <span className={`text-xs font-bold ${highestSeverityTheme.titleTextClass}`}>
+                      {priorityAlerts.length > 0
+                        ? `${priorityAlerts.length} Active Anomaly Camera${priorityAlerts.length > 1 ? 's' : ''}`
+                        : 'No Anomaly Detected — All Cameras Monitored'}
+                    </span>
                   </div>
-                  {priorityAlerts.map((alert) => (
+                  {severityFilter !== 'all' && (
+                    <button
+                      type="button"
+                      onClick={() => setSeverityFilter('all')}
+                      className="text-[11px] font-semibold text-cyan-600 hover:underline dark:text-cyan-400"
+                    >
+                      Show All ({cameras.length})
+                    </button>
+                  )}
+                </div>
+
+                {/* Severity Level Filter Boxes */}
+                <div className="mt-2 grid grid-cols-5 gap-1.5">
+                  {SEVERITY_ORDER.map((level) => {
+                    const theme = getSeverityTheme(level);
+                    const count = severityCounts[level];
+                    const selected = severityFilter === level;
+                    return (
+                      <button
+                        key={level}
+                        type="button"
+                        onClick={() => setSeverityFilter((prev) => (prev === level ? 'all' : level))}
+                        className={`rounded border px-1.5 py-1 text-center transition ${
+                          selected
+                            ? `${theme.cardBorderClass} ring-2 ring-cyan-400`
+                            : count > 0
+                              ? theme.cardBorderClass
+                              : 'border-gray-200 bg-white/40 opacity-70 dark:border-gray-800 dark:bg-black/25'
+                        }`}
+                        title={`Filter ${theme.label} cameras`}
+                      >
+                        <div className="font-mono text-xs font-bold text-gray-900 dark:text-white">
+                          {count}
+                        </div>
+                        <div className={`text-[9px] font-bold uppercase ${theme.titleTextClass}`}>
+                          {theme.label}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+
+                {/* Active Anomaly Boxes Sorted by Severity */}
+                {filteredAnomalyAlerts.length > 0 ? (
+                  <div className="mt-2.5 space-y-2">
+                    {filteredAnomalyAlerts.map((alert) => {
+                      const alertSeverity = resolveReportSeverity(alert);
+                      const alertTheme = getSeverityTheme(alertSeverity);
+                      return (
+                        <div
+                          key={alert.id}
+                          className={`rounded-lg p-2.5 ${alertTheme.cardBorderClass}`}
+                        >
+                          <div className="flex items-center justify-between gap-2">
+                            <div className="flex min-w-0 items-center gap-2">
+                              <Badge className={`px-1.5 py-0.5 text-[10px] ${alertTheme.badgeClass}`}>
+                                {alertTheme.label}
+                              </Badge>
+                              <span className="font-mono text-xs font-bold text-gray-900 dark:text-white">
+                                {alert.cameraId}
+                              </span>
+                              <span className="truncate text-xs text-gray-600 dark:text-gray-300">
+                                <MapPin className="mr-0.5 inline h-3 w-3 text-red-500" />
+                                {alert.location}
+                              </span>
+                            </div>
+                            <span className="shrink-0 font-mono text-[11px] text-gray-500 dark:text-gray-400">
+                              {new Date(alert.timestamp).toLocaleTimeString()}
+                            </span>
+                          </div>
+
+                          <p className={`mt-1.5 text-sm font-semibold ${alertTheme.titleTextClass}`}>
+                            {alert.title}
+                          </p>
+                          <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
+                            Prediction: {alert.prediction || alert.title} ({alert.confidencePercent ?? 85}%)
+                          </p>
+                          <p className="mt-1 text-xs leading-relaxed text-gray-700 dark:text-gray-200">
+                            {alert.summary}
+                          </p>
+
+                          {alert.dispatchedOfficers && alert.dispatchedOfficers.length > 0 && (
+                            <div className="mt-2 space-y-1.5 border-t border-black/10 pt-2 dark:border-white/10">
+                              <div className="flex items-center justify-between text-[11px] font-semibold text-cyan-700 dark:text-cyan-300">
+                                <span className="flex items-center gap-1">
+                                  <UserCheck className="h-3.5 w-3.5" />
+                                  Nearby Security Dispatched
+                                </span>
+                                <span>{alert.recommendedUnits}</span>
+                              </div>
+                              {alert.dispatchedOfficers.map((unit) => (
+                                <div
+                                  key={unit.unitId}
+                                  className="flex items-center justify-between gap-2 rounded bg-white/85 px-2.5 py-1.5 text-xs dark:bg-black/40"
+                                >
+                                  <div className="min-w-0">
+                                    <span className="font-mono font-bold text-gray-900 dark:text-white">
+                                      {unit.unitId}
+                                    </span>{' '}
+                                    <span className="text-gray-800 dark:text-gray-200">{unit.officerName}</span>
+                                    <div className="text-[11px] text-gray-500 dark:text-gray-400">
+                                      {unit.role} • {unit.distanceKm} km away • ETA {unit.etaMinutes} min
+                                    </div>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => onAdvanceDispatchStatus(alert.id, unit.unitId)}
+                                    className={`shrink-0 rounded border px-2 py-0.5 text-[11px] font-semibold transition hover:opacity-80 ${unitStatusBadgeClass(unit.status)}`}
+                                    title="Click to update unit status"
+                                  >
+                                    {unit.status}
+                                  </button>
+                                </div>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <div className="mt-2 flex items-center gap-2 rounded border border-emerald-500/30 bg-white/60 px-2.5 py-2 text-xs text-emerald-800 dark:bg-black/30 dark:text-emerald-300">
+                    <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+                    <span>
+                      {severityFilter === 'all'
+                        ? 'No active anomalies detected right now. All live camera statuses are shown below.'
+                        : `No cameras currently at ${severityFilter.toUpperCase()} anomaly level.`}
+                    </span>
+                  </div>
+                )}
+              </div>
+
+              {/* Current Status Across All Cameras (Always Shown Regardless of Anomaly) */}
+              <div className="pt-1 flex items-center justify-between text-xs font-bold uppercase tracking-wide text-gray-700 dark:text-gray-300">
+                <span>
+                  All Camera Activity ({filteredCameraSnapshots.length}/{cameras.length})
+                </span>
+                <span className="font-mono text-[10px] font-normal text-gray-500 dark:text-gray-400">
+                  Sorted by severity
+                </span>
+              </div>
+              <div className="space-y-1.5">
+                {filteredCameraSnapshots.map(({ camera, latest, effectiveSeverity }) => {
+                  const rowTheme = getSeverityTheme(effectiveSeverity);
+                  return (
                     <div
-                      key={alert.id}
-                      className="rounded-lg border-2 border-red-500/70 bg-red-500/5 p-3 shadow-[0_0_12px_rgba(239,68,68,0.16)]"
+                      key={camera.id}
+                      className={`rounded-lg px-2.5 py-2 ${rowTheme.cardBorderClass}`}
                     >
                       <div className="flex items-center justify-between gap-2">
                         <div className="flex min-w-0 items-center gap-2">
-                          <Badge className={`px-1.5 py-0.5 text-[10px] ${severityBadgeClass(alert.severity, true)}`}>
-                            {alert.severity.toUpperCase()}
-                          </Badge>
                           <span className="font-mono text-xs font-bold text-gray-900 dark:text-white">
-                            {alert.cameraId}
+                            {camera.id}
                           </span>
                           <span className="truncate text-xs text-gray-600 dark:text-gray-300">
-                            <MapPin className="mr-0.5 inline h-3 w-3 text-red-500" />
-                            {alert.location}
+                            {camera.location}
                           </span>
                         </div>
-                        <span className="shrink-0 font-mono text-[11px] text-gray-500 dark:text-gray-400">
-                          {new Date(alert.timestamp).toLocaleTimeString()}
-                        </span>
-                      </div>
-
-                      <p className="mt-1.5 text-sm font-semibold text-red-700 dark:text-red-300">
-                        {alert.title}
-                      </p>
-                      <p className="mt-0.5 text-[11px] font-medium text-amber-700 dark:text-amber-300">
-                        Prediction: {alert.prediction || alert.title} ({alert.confidencePercent ?? 85}%)
-                      </p>
-                      <p className="mt-1 text-xs leading-relaxed text-gray-700 dark:text-gray-200">
-                        {alert.summary}
-                      </p>
-
-                      {alert.dispatchedOfficers && alert.dispatchedOfficers.length > 0 && (
-                        <div className="mt-2.5 space-y-1.5 border-t border-red-500/20 pt-2">
-                          <div className="flex items-center justify-between text-[11px] font-semibold text-cyan-700 dark:text-cyan-300">
-                            <span className="flex items-center gap-1">
-                              <UserCheck className="h-3.5 w-3.5" />
-                              Nearby Security Dispatched
-                            </span>
-                            <span>{alert.recommendedUnits}</span>
-                          </div>
-                          {alert.dispatchedOfficers.map((unit) => (
-                            <div
-                              key={unit.unitId}
-                              className="flex items-center justify-between gap-2 rounded bg-white/85 px-2.5 py-1.5 text-xs dark:bg-black/40"
-                            >
-                              <div className="min-w-0">
-                                <span className="font-mono font-bold text-gray-900 dark:text-white">
-                                  {unit.unitId}
-                                </span>{' '}
-                                <span className="text-gray-800 dark:text-gray-200">{unit.officerName}</span>
-                                <div className="text-[11px] text-gray-500 dark:text-gray-400">
-                                  {unit.role} • {unit.distanceKm} km away • ETA {unit.etaMinutes} min
-                                </div>
-                              </div>
-                              <button
-                                type="button"
-                                onClick={() => onAdvanceDispatchStatus(alert.id, unit.unitId)}
-                                className={`shrink-0 rounded border px-2 py-0.5 text-[11px] font-semibold transition hover:opacity-80 ${unitStatusBadgeClass(unit.status)}`}
-                                title="Click to update unit status"
-                              >
-                                {unit.status}
-                              </button>
-                            </div>
-                          ))}
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </>
-              ) : (
-                <div className="rounded-lg border border-dashed border-gray-300 p-4 text-center text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
-                  <CheckCircle2 className="mx-auto mb-1.5 h-5 w-5 text-emerald-500" />
-                  No urgent attention alerts right now. Live feed checks are running automatically.
-                </div>
-              )}
-
-              {/* Current Status Per Camera */}
-              <div className="pt-1 text-xs font-bold uppercase tracking-wide text-gray-700 dark:text-gray-300">
-                Live Status Across Cameras
-              </div>
-              <div className="space-y-1.5">
-                {latestCameraSnapshots.map(({ camera, latest }) => (
-                  <div
-                    key={camera.id}
-                    className={`rounded-lg border px-2.5 py-2 ${
-                      latest?.incidentDetected || latest?.needsAttention
-                        ? 'border-red-500/40 bg-red-500/5'
-                        : 'border-gray-200 bg-gray-50/80 dark:border-gray-800 dark:bg-black/25'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <span className="font-mono text-xs font-bold text-gray-900 dark:text-white">
-                          {camera.id}
-                        </span>
-                        <span className="truncate text-xs text-gray-500 dark:text-gray-400">
-                          {camera.location}
-                        </span>
+                        {latest ? (
+                          <Badge className={`px-1.5 py-0 text-[10px] ${rowTheme.badgeClass}`}>
+                            {rowTheme.label}
+                          </Badge>
+                        ) : (
+                          <Badge className="border-cyan-500/40 bg-cyan-500/15 px-1.5 py-0 text-[10px] text-cyan-700 dark:text-cyan-300">
+                            {analyzingCameraId === camera.id ? 'SCANNING' : 'QUEUED'}
+                          </Badge>
+                        )}
                       </div>
                       {latest ? (
-                        <Badge
-                          className={`px-1.5 py-0 text-[10px] ${severityBadgeClass(
-                            latest.severity,
-                            latest.incidentDetected || latest.needsAttention,
-                          )}`}
-                        >
-                          {latest.incidentDetected || latest.needsAttention
-                            ? latest.severity.toUpperCase()
-                            : 'NORMAL'}
-                        </Badge>
+                        <div className="mt-1 space-y-0.5">
+                          <p className={`text-[11px] font-semibold ${rowTheme.titleTextClass}`}>
+                            {rowTheme.isAnomaly ? 'Anomaly: ' : 'Normal: '}
+                            {latest.prediction || latest.title} ({latest.confidencePercent ?? 85}%)
+                          </p>
+                          <p className="text-xs text-gray-700 dark:text-gray-300">
+                            {latest.summary}
+                          </p>
+                        </div>
                       ) : (
-                        <span className="text-[11px] text-gray-400">
-                          {analyzingCameraId === camera.id ? 'Checking...' : 'Queued'}
-                        </span>
+                        <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
+                          {analyzingCameraId === camera.id
+                            ? 'Analyzing live camera frames...'
+                            : 'Waiting in live inspection queue.'}
+                        </p>
                       )}
                     </div>
-                    {latest && (
-                      <div className="mt-1 space-y-0.5">
-                        <p className="text-[11px] font-medium text-cyan-700 dark:text-cyan-300">
-                          Prediction: {latest.prediction || latest.title} ({latest.confidencePercent ?? 85}%)
-                        </p>
-                        <p className="text-xs text-gray-700 dark:text-gray-300">
-                          {latest.summary}
-                        </p>
-                      </div>
-                    )}
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </div>
           </CardContent>
@@ -534,53 +638,47 @@ export function GroqIncidentPanel({
                   No matching camera reports recorded yet.
                 </div>
               ) : (
-                visibleFeedReports.map((item) => (
-                  <div
-                    key={item.id}
-                    className={`rounded-lg border p-2.5 ${
-                      item.incidentDetected || item.needsAttention
-                        ? 'border-red-500/50 bg-red-500/5'
-                        : 'border-gray-200 bg-gray-50/80 dark:border-gray-800 dark:bg-black/25'
-                    }`}
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <div className="flex min-w-0 items-center gap-2">
-                        <Badge
-                          className={`px-1.5 py-0 text-[10px] ${severityBadgeClass(
-                            item.severity,
-                            item.incidentDetected || item.needsAttention,
-                          )}`}
-                        >
-                          {item.incidentDetected || item.needsAttention ? item.severity.toUpperCase() : 'NORMAL'}
-                        </Badge>
-                        <span className="font-mono text-xs font-bold text-gray-900 dark:text-white">
-                          {item.cameraId}
-                        </span>
-                        <span className="truncate text-xs text-gray-500 dark:text-gray-400">
-                          {item.location}
+                visibleFeedReports.map((item) => {
+                  const itemTheme = getSeverityTheme(resolveReportSeverity(item));
+                  return (
+                    <div
+                      key={item.id}
+                      className={`rounded-lg p-2.5 ${itemTheme.cardBorderClass}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <Badge className={`px-1.5 py-0 text-[10px] ${itemTheme.badgeClass}`}>
+                            {itemTheme.label}
+                          </Badge>
+                          <span className="font-mono text-xs font-bold text-gray-900 dark:text-white">
+                            {item.cameraId}
+                          </span>
+                          <span className="truncate text-xs text-gray-500 dark:text-gray-400">
+                            {item.location}
+                          </span>
+                        </div>
+                        <span className="shrink-0 font-mono text-[11px] text-gray-500">
+                          {new Date(item.timestamp).toLocaleTimeString()}
                         </span>
                       </div>
-                      <span className="shrink-0 font-mono text-[11px] text-gray-500">
-                        {new Date(item.timestamp).toLocaleTimeString()}
-                      </span>
-                    </div>
-                    <p className="mt-1 text-xs font-semibold text-gray-900 dark:text-white">
-                      {item.title}
-                    </p>
-                    <p className="text-[11px] font-medium text-cyan-700 dark:text-cyan-300">
-                      Prediction: {item.prediction || item.title} ({item.confidencePercent ?? 85}%)
-                    </p>
-                    <p className="mt-0.5 text-xs leading-relaxed text-gray-700 dark:text-gray-300">
-                      {item.summary}
-                    </p>
-                    {item.dispatchedOfficers && item.dispatchedOfficers.length > 0 && (
-                      <p className="mt-1 text-[11px] font-medium text-cyan-700 dark:text-cyan-300">
-                        Dispatched:{' '}
-                        {item.dispatchedOfficers.map((u) => `${u.unitId} (${u.officerName})`).join(', ')}
+                      <p className="mt-1 text-xs font-semibold text-gray-900 dark:text-white">
+                        {item.title}
                       </p>
-                    )}
-                  </div>
-                ))
+                      <p className="text-[11px] font-medium text-cyan-700 dark:text-cyan-300">
+                        Prediction: {item.prediction || item.title} ({item.confidencePercent ?? 85}%)
+                      </p>
+                      <p className="mt-0.5 text-xs leading-relaxed text-gray-700 dark:text-gray-300">
+                        {item.summary}
+                      </p>
+                      {item.dispatchedOfficers && item.dispatchedOfficers.length > 0 && (
+                        <p className="mt-1 text-[11px] font-medium text-cyan-700 dark:text-cyan-300">
+                          Dispatched:{' '}
+                          {item.dispatchedOfficers.map((u) => `${u.unitId} (${u.officerName})`).join(', ')}
+                        </p>
+                      )}
+                    </div>
+                  );
+                })
               )}
             </div>
           </CardContent>
@@ -685,29 +783,27 @@ export function GroqIncidentPanel({
                   No matching entries for the selected filter yet.
                 </div>
               ) : (
-                exportPreviewReports.map((item) => (
-                  <div
-                    key={item.id}
-                    className="rounded border border-gray-200 bg-gray-50/70 px-2.5 py-1.5 text-xs dark:border-gray-800 dark:bg-black/25"
-                  >
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="font-mono font-bold text-gray-900 dark:text-white">
-                        {item.cameraId} • {item.title}
-                      </span>
-                      <Badge
-                        className={`px-1.5 py-0 text-[10px] ${severityBadgeClass(
-                          item.severity,
-                          item.incidentDetected || item.needsAttention,
-                        )}`}
-                      >
-                        {item.incidentDetected || item.needsAttention ? item.severity.toUpperCase() : 'NORMAL'}
-                      </Badge>
+                exportPreviewReports.map((item) => {
+                  const previewTheme = getSeverityTheme(resolveReportSeverity(item));
+                  return (
+                    <div
+                      key={item.id}
+                      className={`rounded px-2.5 py-1.5 text-xs ${previewTheme.cardBorderClass}`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-mono font-bold text-gray-900 dark:text-white">
+                          {item.cameraId} • {item.title}
+                        </span>
+                        <Badge className={`px-1.5 py-0 text-[10px] ${previewTheme.badgeClass}`}>
+                          {previewTheme.label}
+                        </Badge>
+                      </div>
+                      <p className="mt-0.5 line-clamp-2 text-[11px] text-gray-600 dark:text-gray-300">
+                        {item.summary}
+                      </p>
                     </div>
-                    <p className="mt-0.5 line-clamp-2 text-[11px] text-gray-600 dark:text-gray-300">
-                      {item.summary}
-                    </p>
-                  </div>
-                ))
+                  );
+                })
               )}
             </div>
           </CardContent>

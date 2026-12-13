@@ -5,7 +5,7 @@ import time
 import uuid
 from pathlib import Path
 
-from flask import Flask, g, request
+from flask import Flask, abort, g, request, send_from_directory
 from flask_cors import CORS
 from flask_socketio import SocketIO
 from prometheus_client import CollectorRegistry, Counter, Summary
@@ -66,7 +66,7 @@ RUNTIME_BOOT_ID = uuid.uuid4().hex
 def _parse_cors_origins() -> list[str] | str:
     raw = os.getenv(
         "CORS_ALLOWED_ORIGINS",
-        "http://localhost:3000,http://127.0.0.1:3000",
+        "http://localhost:3000,http://127.0.0.1:3000,http://localhost:5000,http://127.0.0.1:5000",
     ).strip()
     if raw == "*":
         return "*"
@@ -394,6 +394,46 @@ for blueprint in (
 
 register_socket_events(socketio, logger)
 register_error_handlers(app, logger)
+
+FRONTEND_DIST_DIR = PROJECT_ROOT / "frontend" / "dist"
+_RESERVED_API_PREFIXES = ("api", "auth", "videos", "socket.io", "metrics")
+
+
+def register_frontend_routes(flask_app: Flask, dist_dir: Path | None = None) -> None:
+    """Serve the built React SPA from Flask on the same origin when frontend/dist exists."""
+
+    def _dist_root() -> Path:
+        configured = flask_app.config.get("FRONTEND_DIST_DIR")
+        if configured:
+            return Path(configured)
+        return dist_dir or FRONTEND_DIST_DIR
+
+    @flask_app.route("/", defaults={"asset_path": ""}, methods=["GET"])
+    @flask_app.route("/<path:asset_path>", methods=["GET"])
+    def serve_frontend(asset_path: str):
+        normalized = asset_path.lstrip("/")
+        first_segment = normalized.split("/", 1)[0]
+        if first_segment in _RESERVED_API_PREFIXES:
+            abort(404)
+
+        root = _dist_root()
+        index_file = root / "index.html"
+        if not index_file.is_file():
+            abort(404)
+
+        if normalized:
+            candidate = (root / normalized).resolve()
+            try:
+                candidate.relative_to(root.resolve())
+            except ValueError:
+                abort(404)
+            if candidate.is_file():
+                return send_from_directory(root, normalized)
+
+        return send_from_directory(root, "index.html")
+
+
+register_frontend_routes(app)
 
 
 if __name__ == "__main__":

@@ -222,8 +222,8 @@ foreach ($entry in $modeEnv.GetEnumerator()) {
 }
 
 Write-Host "Starting VIGIL ($Mode)..." -ForegroundColor Cyan
-Write-Host "Backend:  http://127.0.0.1:5000" -ForegroundColor Gray
-Write-Host "Frontend: http://localhost:3000" -ForegroundColor Gray
+Write-Host "Single Link (Combined App): http://127.0.0.1:5000" -ForegroundColor Green
+Write-Host "Dev Proxy (Hot Reload):     http://localhost:3000" -ForegroundColor Gray
 if ($launcherConfig -and $launcherConfig.Count -gt 0) {
     Write-Host "Loaded local launcher defaults from start-vigil.local.psd1" -ForegroundColor DarkGray
 }
@@ -305,7 +305,7 @@ $backendCmd = $backendCmdParts -join "; "
 $npmCmd = if ($env:OS -eq "Windows_NT" -and (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { "npm.cmd" } else { "npm" }
 $frontendCmd = @(
     "Set-Location '$frontendPath'",
-    "`$env:VITE_API_BASE_URL='http://127.0.0.1:5000'",
+    "Remove-Item Env:VITE_API_BASE_URL -ErrorAction SilentlyContinue",
     "Write-Host 'VIGIL Frontend ($Mode)' -ForegroundColor Green",
     "$npmCmd run dev"
 ) -join "; "

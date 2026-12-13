@@ -66,10 +66,10 @@ Open `frontend/.env.local` and set:
 
 ```env
 VITE_GROQ_API_KEY=gsk_your_actual_groq_api_key_here
-VITE_API_BASE_URL=http://127.0.0.1:5000
+VITE_API_BASE_URL=
 ```
 
-> `frontend/.env.local` is listed in `.gitignore` and is never committed. Once you place your key in `frontend/.env.local`, the web app picks it up automatically on startup with no UI key-entry step needed.
+> Keep `VITE_API_BASE_URL=` blank so requests go same-origin with zero CORS errors (both on the combined `http://127.0.0.1:5000` server and via the Vite dev proxy on `http://localhost:3000`). `frontend/.env.local` is listed in `.gitignore` and is never committed. Once you place your key in `frontend/.env.local`, the web app picks it up automatically on startup with no UI key-entry step needed.
 
 ---
 
@@ -85,11 +85,11 @@ From the repository root:
 
 This automatically:
 1. Installs backend dependencies into `.venv` (`pip install -r requirements.txt`)
-2. Installs frontend dependencies (`npm.cmd install` in `frontend/`)
+2. Installs frontend dependencies (`npm.cmd install` in `frontend/`) and builds `frontend/dist` (`npm.cmd run build`)
 3. Runs preflight checks (`python -m scripts.preflight run --mode demo_local`)
 4. Runs Alembic database migrations (`alembic upgrade head`)
 5. Seeds the demo Admin account
-6. Opens the Backend (`http://127.0.0.1:5000`) and Frontend (`http://localhost:3000`) in separate windows
+6. Starts the combined server (`http://127.0.0.1:5000`) and the Vite dev server (`http://localhost:3000`)
 
 On subsequent runs (after dependencies and migrations are already installed), start faster with:
 
@@ -97,7 +97,7 @@ On subsequent runs (after dependencies and migrations are already installed), st
 .\start-vigil.ps1 -Mode demo_local -SkipBootstrap
 ```
 
-### Option B: Manual Two-Terminal Start
+### Option B: Single-Command / One-Link Server (`http://127.0.0.1:5000` — Zero CORS)
 
 **First-time setup:**
 
@@ -107,29 +107,26 @@ On subsequent runs (after dependencies and migrations are already installed), st
 .\.venv\Scripts\python.exe -m scripts.demo_data --mode demo_local seed
 cd frontend
 npm.cmd install
+npm.cmd run build
 cd ..
 ```
 
-**Terminal 1 — Backend API (`http://127.0.0.1:5000`):**
+**Start everything in ONE terminal (`http://127.0.0.1:5000`):**
 
 ```powershell
 $env:VIGIL_MODE = "demo_local"
 .\.venv\Scripts\python.exe -m backend.app
 ```
 
-**Terminal 2 — Frontend UI (`http://localhost:3000`):**
+Flask serves the built React app (`frontend/dist`) and all `/api`, `/auth`, `/videos`, and `/socket.io` endpoints together on **`http://127.0.0.1:5000`** (one process, one link, zero CORS).
 
-```powershell
-cd frontend
-$env:VITE_API_BASE_URL = "http://127.0.0.1:5000"
-npm.cmd run dev
-```
+*(For frontend hot-reload during UI development, open a second terminal in `frontend/` and run `npm.cmd run dev` — Vite proxies everything same-origin on `http://localhost:3000`.)*
 
 ---
 
 ## Step 5 — Open & Sign In
 
-- **Web App UI:** http://localhost:3000 *(always open port `3000` — port `5000` is the API-only backend)*
+- **Single-Link Combined App:** http://127.0.0.1:5000 *(or `http://localhost:3000` when running `npm.cmd run dev`)*
 - **Backend Health Check:** http://127.0.0.1:5000/api/health
 - **Demo Admin Login:** `admin@vigil.com` / `admin123`
 
