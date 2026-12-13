@@ -564,7 +564,76 @@ class ModelRegistryService:
             "auxiliary": [],
             "candidates": candidates,
             "incident_candidates": incident_candidates,
+            "tracking": None,
         }
+
+        tracking_payload: dict[str, Any] | None = None
+        if (
+            not skip_auxiliary
+            and not self.fast_boot
+            and not self.unit_test
+            and self.is_task_enabled("people_count")
+            and Path(video_path).is_file()
+        ):
+            try:
+                from backend.ai.people_counter import track_video_objects
+
+                timeline = track_video_objects(video_path)
+                if timeline.get("available"):
+                    tracking_payload = {
+                        "source": "yolov8",
+                        "width": timeline.get("width", 0),
+                        "height": timeline.get("height", 0),
+                        "fps": timeline.get("fps", 0.0),
+                        "duration_s": timeline.get("duration_s", 0.0),
+                        "frames": timeline.get("frames", []),
+                        "latest_objects": timeline.get("latest_objects", []),
+                    }
+            except Exception as exc:
+                _logger.debug("Spatial object tracking skipped for %s: %s", video_path, exc)
+
+        fire_candidate = next(
+            (c for c in candidates if c.get("task") == "fire" and c.get("tracking")),
+            None,
+        )
+        if fire_candidate:
+            fire_tracking = fire_candidate["tracking"]
+            fire_frames = fire_tracking.get("frames") or []
+            if fire_frames:
+                if tracking_payload is None:
+                    tracking_payload = {
+                        "source": "fire_yolo",
+                        "width": fire_tracking.get("width", 0),
+                        "height": fire_tracking.get("height", 0),
+                        "fps": 25.0,
+                        "duration_s": fire_frames[-1].get("time_s", 0.0),
+                        "frames": fire_frames,
+                        "latest_objects": fire_tracking.get("latest_objects", []),
+                    }
+                else:
+                    fire_objects_nonempty = [
+                        obj for frame in fire_frames for obj in (frame.get("objects") or [])
+                    ]
+                    if fire_objects_nonempty:
+                        # Attach localized fire boxes to nearest timeline frames without altering person/vehicle severity.
+                        for f_frame in fire_frames:
+                            f_objs = f_frame.get("objects") or []
+                            if not f_objs or not tracking_payload["frames"]:
+                                continue
+                            nearest = min(
+                                tracking_payload["frames"],
+                                key=lambda item: abs(
+                                    float(item.get("time_s", 0.0)) - float(f_frame.get("time_s", 0.0))
+                                ),
+                            )
+                            nearest["objects"] = [*(nearest.get("objects") or []), *f_objs]
+                        tracking_payload["latest_objects"] = (
+                            tracking_payload["frames"][-1].get("objects", [])
+                            if tracking_payload["frames"]
+                            else []
+                        )
+
+        result["tracking"] = tracking_payload
 
         has_violence_incident = any(
             candidate.get("task") == "violence" and candidate.get("is_incident")
@@ -783,6 +852,15 @@ class ModelRegistryService:
             if _is_incident(task, event, confidence, threshold):
                 detections = [{"label": event, "confidence": confidence}]
 
+        tracking = None
+        if isinstance(raw.get("frames"), list):
+            tracking = {
+                "width": int(raw.get("frame_width") or 0),
+                "height": int(raw.get("frame_height") or 0),
+                "frames": raw.get("frames") or [],
+                "latest_objects": raw.get("latest_objects") or [],
+            }
+
         return {
             "task": task,
             "source": source,
@@ -801,6 +879,7 @@ class ModelRegistryService:
             "timestamp": float(raw.get("timestamp") or time.time()),
             "detections": detections,
             "metadata": metadata,
+            "tracking": tracking,
             "error": raw.get("error"),
             "health_details": {
                 "last_event": event,

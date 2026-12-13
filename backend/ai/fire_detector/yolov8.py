@@ -128,12 +128,23 @@ def detect_fire(video_path: str) -> dict[str, Any]:
     peak_conf = 0.0
     peak_box_count = 0
     frame_index = 0
+    raw_fps = float(cap.get(cv2.CAP_PROP_FPS) or 0.0)
+    fps = raw_fps if 0.1 < raw_fps <= 240.0 else 25.0
+    frame_width = 0
+    frame_height = 0
+    tracked_frames: list[dict[str, Any]] = []
+    suspicious_floor = max(0.25, threshold * 0.65)
     try:
         while sampled < max_frames:
             ok, frame = cap.read()
             if not ok or frame is None:
                 break
             if frame_index % frame_stride == 0:
+                h, w = frame.shape[:2]
+                frame_height = int(h)
+                frame_width = int(w)
+                pos_ms = float(cap.get(cv2.CAP_PROP_POS_MSEC) or 0.0)
+                time_s = round(pos_ms / 1000.0, 3) if pos_ms > 0 else round(frame_index / fps, 3)
                 results = model.predict(
                     frame,
                     verbose=False,
@@ -141,14 +152,48 @@ def detect_fire(video_path: str) -> dict[str, Any]:
                     conf=max(0.05, threshold * 0.5),
                     classes=list(FIRE_CLASS_IDS),
                 )
+                frame_objects: list[dict[str, Any]] = []
                 if results:
                     boxes = results[0].boxes
                     if boxes is not None and len(boxes) > 0:
                         confs = boxes.conf.detach().cpu().tolist()
+                        xyxy = boxes.xyxy.detach().cpu().tolist() if boxes.xyxy is not None else []
                         frame_peak = max(confs) if confs else 0.0
                         if frame_peak > peak_conf:
                             peak_conf = frame_peak
                             peak_box_count = len(confs)
+                        fw = max(float(frame_width), 1.0)
+                        fh = max(float(frame_height), 1.0)
+                        for idx, conf in enumerate(confs):
+                            c = float(conf)
+                            if c < suspicious_floor or idx >= len(xyxy):
+                                continue
+                            x1, y1, x2, y2 = [float(v) for v in xyxy[idx]]
+                            frame_objects.append(
+                                {
+                                    "track_id": 900 + idx + 1,
+                                    "class_id": int(FIRE_CLASS_IDS[0]),
+                                    "label": "fire",
+                                    "confidence": round(c, 4),
+                                    "severity": "high" if c >= threshold else "suspicious",
+                                    "bbox": [round(x1, 2), round(y1, 2), round(x2, 2), round(y2, 2)],
+                                    "bbox_norm": [
+                                        round(max(0.0, min(1.0, x1 / fw)), 4),
+                                        round(max(0.0, min(1.0, y1 / fh)), 4),
+                                        round(max(0.0, min(1.0, x2 / fw)), 4),
+                                        round(max(0.0, min(1.0, y2 / fh)), 4),
+                                    ],
+                                }
+                            )
+                tracked_frames.append(
+                    {
+                        "frame_index": frame_index,
+                        "time_s": time_s,
+                        "width": frame_width,
+                        "height": frame_height,
+                        "objects": frame_objects,
+                    }
+                )
                 sampled += 1
             frame_index += 1
     finally:
@@ -167,4 +212,8 @@ def detect_fire(video_path: str) -> dict[str, Any]:
         "timestamp": time.time(),
         "sampled_frames": sampled,
         "peak_box_count": int(peak_box_count),
+        "frame_width": frame_width,
+        "frame_height": frame_height,
+        "frames": tracked_frames,
+        "latest_objects": tracked_frames[-1]["objects"] if tracked_frames else [],
     }

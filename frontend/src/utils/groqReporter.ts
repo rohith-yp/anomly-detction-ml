@@ -2,6 +2,7 @@ import jsPDF from 'jspdf';
 import autoTable from 'jspdf-autotable';
 
 import { apiFetch } from './api';
+import type { CameraTrackingData } from '../providers/VigilRealtimeProvider';
 
 export type GroqSeverity = 'critical' | 'high' | 'medium' | 'low' | 'normal';
 
@@ -23,6 +24,7 @@ export interface BackendDetectionSignal {
   peopleCount?: number | null;
   vehicleCount?: number | null;
   model?: string;
+  tracking?: CameraTrackingData | null;
 }
 
 export interface DispatchedOfficerUnit {
@@ -214,6 +216,7 @@ export async function detectCameraSourceOnBackend(
       peopleCount: typeof res.people_count === 'number' ? res.people_count : null,
       vehicleCount: typeof res.vehicle_count === 'number' ? res.vehicle_count : null,
       model: typeof res.model === 'string' ? res.model : undefined,
+      tracking: res.tracking && typeof res.tracking === 'object' ? (res.tracking as CameraTrackingData) : null,
     };
   } catch (error) {
     if ((error as Error)?.name === 'AbortError') {

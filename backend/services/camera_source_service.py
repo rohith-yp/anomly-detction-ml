@@ -945,6 +945,7 @@ class CameraSourceService:
                     "last_frame_at": camera.get("last_frame_at"),
                     "source_id": camera.get("active_source_id"),
                     "source_kind": camera.get("source_kind"),
+                    "tracking": camera.get("tracking"),
                 }
             )
         return {"cameras": payload}
@@ -1222,6 +1223,7 @@ class CameraSourceService:
                 "event": live_state.get("event", "none"),
                 "confidence": live_state.get("confidence", 0.0),
                 "last_update": live_state.get("last_update"),
+                "tracking": live_state.get("tracking"),
             }
         )
         return payload
@@ -1658,6 +1660,7 @@ class CameraSourceService:
                 "model_id": result.get("model_id"),
                 "task": result.get("task"),
                 "latency_ms": int(result.get("latency_ms") or 0),
+                "tracking": result.get("tracking"),
                 "last_update": time.time(),
             },
         )
@@ -1771,6 +1774,7 @@ class CameraSourceService:
                 "model_id": result.get("model_id"),
                 "task": result.get("task"),
                 "latency_ms": result.get("latency_ms", 0),
+                "tracking": result.get("tracking"),
                 "last_update": time.time(),
             },
         )

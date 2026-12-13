@@ -15,6 +15,34 @@ import { io, type Socket } from 'socket.io-client';
 import { apiFetch, buildAuthHeaders, getAuthToken, socketBaseUrl } from '@/utils/api';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
 
+export interface TrackedObjectBox {
+  track_id: number;
+  class_id?: number;
+  label: string;
+  confidence: number;
+  severity: 'normal' | 'suspicious' | 'high' | 'critical' | 'medium' | 'low' | string;
+  bbox: [number, number, number, number];
+  bbox_norm: [number, number, number, number];
+}
+
+export interface TrackedVideoFrame {
+  frame_index: number;
+  time_s: number;
+  width: number;
+  height: number;
+  objects: TrackedObjectBox[];
+}
+
+export interface CameraTrackingData {
+  source?: string;
+  width: number;
+  height: number;
+  fps?: number;
+  duration_s?: number;
+  frames: TrackedVideoFrame[];
+  latest_objects?: TrackedObjectBox[];
+}
+
 export interface LiveCamera {
   id: string;
   camera_id?: string;
@@ -39,6 +67,7 @@ export interface LiveCamera {
   last_frame_at?: string | null;
   last_error?: string | null;
   degraded?: boolean;
+  tracking?: CameraTrackingData | null;
 }
 
 export interface IncidentActionRecord {
@@ -230,6 +259,7 @@ function normalizeCamera(camera: Partial<LiveCamera>): LiveCamera {
     last_frame_at: camera.last_frame_at || null,
     last_error: camera.last_error || null,
     degraded: Boolean(camera.degraded),
+    tracking: camera.tracking ?? null,
   };
 }
 

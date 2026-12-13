@@ -1,6 +1,6 @@
 /// <reference types="vite/client" />
 
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { motion } from 'motion/react';
 import {
   Camera,
@@ -24,6 +24,7 @@ import { Badge } from './ui/badge';
 import { VideoModal } from './VideoModal';
 import { HlsVideoPlayer } from './HlsVideoPlayer';
 import { GroqIncidentPanel } from './GroqIncidentPanel';
+import { VideoDetectionOverlay } from './VideoDetectionOverlay';
 import { downloadVideoClip, captureScreenshot } from '../utils/exportUtils';
 import {
   analyzeCameraWithGroq,
@@ -39,6 +40,7 @@ import {
 import { announceCameraIncidentAlert, stopAllVoiceAlerts } from '../utils/alertAnnouncer';
 import { getSeverityTheme, resolveReportSeverity } from '../utils/severityTheme';
 import { useLiveStatus } from '../hooks/useLiveStatus';
+import type { CameraTrackingData } from '../providers/VigilRealtimeProvider';
 import { isAlertIncident } from '../utils/incidentMeta';
 import { useI18n } from '../i18n/I18nProvider';
 
@@ -56,9 +58,234 @@ type CameraGridItem = {
   alertType?: string;
   videoUrl: string;
   confidence?: number;
+  tracking?: CameraTrackingData | null;
 };
 
 const HIDDEN_DASHBOARD_CAMERAS = new Set(['CAM-128', 'CAM-523', 'CAM-604']);
+
+interface CameraFeedTileProps {
+  camera: CameraGridItem;
+  index: number;
+  currentStatus: string;
+  offlineMode: boolean;
+  gridLayout: '2x2' | '2x3' | '3x3' | '4x4';
+  isSelected: boolean;
+  isAnalyzingNow: boolean;
+  latestGroq: GroqCameraReport | undefined;
+  tracking: CameraTrackingData | null;
+  offlineLabel: string;
+  recordingLabel: string;
+  onSelect: (cameraId: string) => void;
+  onOpenModal: (camera: CameraGridItem, index: number) => void;
+  onScreenshot: (camera: CameraGridItem) => void;
+  onDownload: (camera: CameraGridItem) => void;
+}
+
+const CameraFeedTile = memo(function CameraFeedTile({
+  camera,
+  index,
+  currentStatus,
+  offlineMode,
+  gridLayout,
+  isSelected,
+  isAnalyzingNow,
+  latestGroq,
+  tracking,
+  offlineLabel,
+  recordingLabel,
+  onSelect,
+  onOpenModal,
+  onScreenshot,
+  onDownload,
+}: CameraFeedTileProps) {
+  const [videoEl, setVideoEl] = useState<HTMLVideoElement | null>(null);
+
+  const effectiveSeverity = resolveReportSeverity(latestGroq, camera.hasAlert);
+  const severityTheme = getSeverityTheme(effectiveSeverity);
+  const needsAttention = severityTheme.isAnomaly;
+  const activeTrackCount = useMemo(() => {
+    if (!tracking) return 0;
+    if (Array.isArray(tracking.latest_objects) && tracking.latest_objects.length > 0) {
+      return tracking.latest_objects.length;
+    }
+    const nonEmpty = tracking.frames?.find((f) => (f.objects?.length || 0) > 0);
+    return nonEmpty ? nonEmpty.objects.length : 0;
+  }, [tracking]);
+
+  // Keep camera card borders clean and neutral so bounding boxes inside the
+  // video remain the primary visual signal (Section 6 / Condition 9).
+  const frameBorderClass = isSelected
+    ? 'border border-cyan-500/80 ring-1 ring-cyan-500/60'
+    : needsAttention
+      ? 'border border-red-500/65'
+      : isAnalyzingNow
+        ? 'border border-cyan-500/60'
+        : 'border border-slate-800';
+
+  return (
+    <motion.div
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ delay: index * 0.03 }}
+      onClick={() => onSelect(camera.id)}
+      id={`camera-feed-${camera.id}`}
+      className="relative cursor-pointer group rounded-md transition-colors duration-200 xl:h-full xl:min-h-0"
+    >
+      <div
+        className={`relative aspect-video xl:aspect-auto xl:h-full overflow-hidden rounded-md bg-slate-950 ${frameBorderClass}`}
+      >
+        <div className="pointer-events-none absolute inset-0">
+          <div className="h-full w-full animate-scanline bg-[linear-gradient(rgba(255,255,255,0.02)_1px,transparent_1px)] bg-[size:100%_4px]" />
+        </div>
+
+        {currentStatus === 'online' && !offlineMode && camera.videoUrl ? (
+          <>
+            <HlsVideoPlayer
+              ref={setVideoEl}
+              key={camera.videoUrl}
+              src={camera.videoUrl}
+              className="absolute inset-0 h-full w-full object-cover"
+              autoPlay
+              muted
+              playsInline
+              loop
+              controls
+            />
+            <VideoDetectionOverlay
+              videoEl={videoEl}
+              tracking={tracking}
+              objectFit="cover"
+            />
+          </>
+        ) : (
+          <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
+            {offlineMode ? (
+              <>
+                <WifiOff
+                  className={`mb-2 text-red-500/50 ${
+                    gridLayout === '4x4' ? 'h-8 w-8' : gridLayout === '3x3' ? 'h-10 w-10' : 'h-12 w-12'
+                  }`}
+                />
+                <span className="font-mono text-sm font-bold tracking-widest text-red-500/70">
+                  {offlineLabel}
+                </span>
+              </>
+            ) : (
+              <Camera
+                className={`text-cyan-500/20 ${
+                  gridLayout === '4x4' ? 'h-8 w-8' : gridLayout === '3x3' ? 'h-10 w-10' : 'h-12 w-12'
+                }`}
+              />
+            )}
+          </div>
+        )}
+
+        <div className="pointer-events-none absolute left-0 right-0 top-0 bg-gradient-to-b from-black/75 to-transparent p-1.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-1.5">
+              <div
+                className={`h-2 w-2 rounded-full ${
+                  needsAttention
+                    ? 'bg-red-500 animate-pulse'
+                    : currentStatus === 'online'
+                      ? 'bg-emerald-500'
+                      : currentStatus === 'offline'
+                        ? 'bg-red-500'
+                        : 'bg-amber-500'
+                }`}
+              />
+              <span className="font-mono text-xs font-semibold text-white">{camera.id}</span>
+              {needsAttention && (
+                <span
+                  className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide ${severityTheme.badgeClass}`}
+                >
+                  {severityTheme.label}
+                </span>
+              )}
+              {!needsAttention && isAnalyzingNow && (
+                <span className="rounded bg-cyan-600/80 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wide text-white">
+                  Scanning
+                </span>
+              )}
+              {activeTrackCount > 0 && (
+                <span className="rounded bg-emerald-600/80 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-white">
+                  {activeTrackCount} TRK
+                </span>
+              )}
+            </div>
+          </div>
+        </div>
+
+        <div className="pointer-events-none absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/85 via-black/45 to-transparent p-1.5">
+          {(needsAttention || latestGroq) && (
+            <div
+              className={`mb-0.5 truncate rounded px-1.5 py-0.5 text-[10px] font-medium ${
+                needsAttention
+                  ? 'bg-red-950/85 text-red-100 border border-red-500/40'
+                  : 'bg-slate-900/75 text-slate-200 border border-slate-700/60'
+              }`}
+              title={latestGroq?.summary || `${severityTheme.label}: ${camera.location}`}
+            >
+              {needsAttention
+                ? `${severityTheme.label}: ${latestGroq?.title || camera.alertType || 'Anomaly detected'}${
+                    latestGroq?.dispatchedOfficers?.length
+                      ? ` • ${latestGroq.dispatchedOfficers[0].unitId}`
+                      : ''
+                  }`
+                : latestGroq?.title || 'Monitoring'}
+            </div>
+          )}
+          <div className="flex items-center justify-between text-xs">
+            <span className="truncate text-[11px] font-medium text-white/85">{camera.location}</span>
+            <span className="ml-1 font-mono text-[11px] text-cyan-400">
+              {currentStatus === 'online' ? 'LIVE' : currentStatus.toUpperCase()}
+            </span>
+          </div>
+        </div>
+
+        <div
+          className="absolute inset-0 flex flex-wrap items-center justify-center gap-2 bg-black/65 p-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
+          onClick={(event) => event.stopPropagation()}
+        >
+          <Button
+            size="sm"
+            className="h-7 bg-blue-600 text-xs text-white shadow-lg hover:bg-blue-700"
+            onClick={() => onOpenModal(camera, index)}
+          >
+            <Maximize2 className="mr-1 h-3 w-3" />
+            Full Screen
+          </Button>
+          <Button
+            size="sm"
+            variant="outline"
+            className="h-7 border-cyan-500/50 text-xs text-cyan-400 shadow-lg hover:bg-cyan-500/10"
+            onClick={() => onScreenshot(camera)}
+          >
+            <CameraIcon className="mr-1 h-3 w-3" />
+            Screenshot
+          </Button>
+          <Button
+            size="sm"
+            className="h-7 bg-green-600 text-xs text-white shadow-lg hover:bg-green-700"
+            onClick={() => onDownload(camera)}
+          >
+            <Download className="mr-1 h-3 w-3" />
+            Download
+          </Button>
+        </div>
+
+        {currentStatus === 'online' && (
+          <div className="pointer-events-none absolute right-1.5 top-1.5">
+            <div className="flex items-center gap-1 rounded bg-red-600/85 px-1.5 py-0.5">
+              <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
+              <span className="text-[10px] font-semibold text-white">{recordingLabel}</span>
+            </div>
+          </div>
+        )}
+      </div>
+    </motion.div>
+  );
+});
 
 export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
   const [gridLayout, setGridLayout] = useState<'2x2' | '2x3' | '3x3' | '4x4'>('3x3');
@@ -82,6 +309,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
   const [cycleCount, setCycleCount] = useState<number>(0);
   const [nextScanInSeconds, setNextScanInSeconds] = useState<number | null>(null);
   const [voiceAlertsEnabled, setVoiceAlertsEnabled] = useState<boolean>(true);
+  const [trackingByCamera, setTrackingByCamera] = useState<Record<string, CameraTrackingData>>({});
 
   const { t } = useI18n();
   const {
@@ -109,6 +337,7 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
           alertType: camera.event,
           videoUrl: camera.stream_url || camera.video || '',
           confidence: camera.confidence,
+          tracking: camera.tracking ?? null,
         })),
     [cameraStatuses],
   );
@@ -130,7 +359,14 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
   const displayedCameraCount = Math.min(camerasToShow[gridLayout], cameras.length);
   const visibleCameras = cameras.slice(0, camerasToShow[gridLayout]);
 
-  const openCameraModal = (camera: CameraGridItem, index?: number) => {
+  const camerasRef = useRef<CameraGridItem[]>([]);
+  camerasRef.current = cameras;
+
+  const handleSelectCamera = useCallback((cameraId: string) => {
+    setSelectedCamera((prev) => (prev === cameraId ? null : cameraId));
+  }, []);
+
+  const openCameraModal = useCallback((camera: CameraGridItem, index?: number) => {
     if (!camera.videoUrl) {
       toast.error(`No live stream is available for ${camera.id}`);
       return;
@@ -140,10 +376,12 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
       location: camera.location,
       videoUrl: camera.videoUrl,
     });
-    setModalIndex(index !== undefined ? index : cameras.findIndex((current) => current.id === camera.id));
-  };
+    setModalIndex(
+      index !== undefined ? index : camerasRef.current.findIndex((current) => current.id === camera.id),
+    );
+  }, []);
 
-  const handleDownloadCamera = async (camera: CameraGridItem) => {
+  const handleDownloadCamera = useCallback(async (camera: CameraGridItem) => {
     if (!camera.videoUrl) {
       toast.error(`No playable stream is available for ${camera.id}`);
       return;
@@ -154,16 +392,16 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
     } catch {
       toast.error('Failed to download video');
     }
-  };
+  }, []);
 
-  const handleScreenshot = async (camera: CameraGridItem) => {
+  const handleScreenshot = useCallback(async (camera: CameraGridItem) => {
     try {
       await captureScreenshot(`camera-feed-${camera.id}`, `vigil_snap_${camera.id}_${Date.now()}.png`);
       toast.success(`Screenshot captured from ${camera.id}`);
     } catch {
       toast.error('Failed to capture screenshot');
     }
-  };
+  }, []);
 
   const latestGroqByCamera = useMemo(() => {
     const map: Record<string, GroqCameraReport> = {};
@@ -293,6 +531,13 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
             try {
               // 1. Run full-video trained detector on backend (zero token cost, inspects whole clip)
               const backendDetection = await detectCameraSourceOnBackend(cam.sourceId, abortController.signal);
+              if (backendDetection?.tracking) {
+                const trackedData = backendDetection.tracking;
+                setTrackingByCamera((prev) => ({
+                  ...prev,
+                  [cam.id]: trackedData,
+                }));
+              }
               const prevEvent = lastBackendEventByCamera.get(cam.id);
               const currEvent = backendDetection?.event || 'unknown';
               const eventChanged = prevEvent !== undefined && prevEvent !== currEvent;
@@ -550,184 +795,27 @@ export function DVRCameraGrid({ role: _role }: DVRCameraGridProps) {
                 const liveStatus = getCameraStatus(camera.id);
                 const currentStatus = liveStatus?.status || camera.status;
                 const latestGroq = latestGroqByCamera[camera.id];
-                const isAnalyzingNow = analyzingCameraId === camera.id;
-                const effectiveSeverity = resolveReportSeverity(latestGroq, camera.hasAlert);
-                const severityTheme = getSeverityTheme(effectiveSeverity);
-                const needsAttention = severityTheme.isAnomaly;
+                const effectiveTracking = trackingByCamera[camera.id] || liveStatus?.tracking || camera.tracking || null;
 
                 return (
-                  <motion.div
+                  <CameraFeedTile
                     key={camera.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: index * 0.03 }}
-                    onClick={() => setSelectedCamera(selectedCamera === camera.id ? null : camera.id)}
-                    id={`camera-feed-${camera.id}`}
-                    className={`relative cursor-pointer group rounded-md transition-all duration-300 xl:h-full xl:min-h-0 ${
-                      needsAttention
-                        ? severityTheme.gridOuterRingClass
-                        : isAnalyzingNow
-                          ? 'ring-2 ring-cyan-400 shadow-[0_0_16px_rgba(34,211,238,0.65)] z-10'
-                          : selectedCamera === camera.id
-                            ? 'ring-2 ring-cyan-500'
-                            : ''
-                    }`}
-                  >
-                    <div
-                      className={`relative aspect-video xl:aspect-auto xl:h-full overflow-hidden rounded-md bg-gradient-to-br ${
-                        needsAttention
-                          ? severityTheme.gridInnerFrameClass
-                          : isAnalyzingNow
-                            ? 'from-cyan-950/40 to-gray-900 border-2 border-cyan-400'
-                            : severityTheme.gridInnerFrameClass
-                      }`}
-                    >
-                      <div className="pointer-events-none absolute inset-0">
-                        <div className="h-full w-full animate-scanline bg-[linear-gradient(rgba(255,255,255,0.03)_1px,transparent_1px)] bg-[size:100%_4px]" />
-                      </div>
-
-                      <div className="absolute inset-0 opacity-5">
-                        <div className="h-full w-full bg-[linear-gradient(rgba(6,182,212,0.3)_1px,transparent_1px),linear-gradient(90deg,rgba(6,182,212,0.3)_1px,transparent_1px)] bg-[size:30px_30px]" />
-                      </div>
-
-                      {currentStatus === 'online' && !offlineMode && camera.videoUrl ? (
-                        <HlsVideoPlayer
-                          key={camera.videoUrl}
-                          src={camera.videoUrl}
-                          className="absolute inset-0 h-full w-full object-cover"
-                          autoPlay
-                          muted
-                          playsInline
-                          loop
-                          controls
-                        />
-                      ) : (
-                        <div className="absolute inset-0 flex flex-col items-center justify-center bg-black/80">
-                          {offlineMode ? (
-                            <>
-                              <WifiOff
-                                className={`mb-2 text-red-500/50 ${
-                                  gridLayout === '4x4' ? 'h-8 w-8' : gridLayout === '3x3' ? 'h-10 w-10' : 'h-12 w-12'
-                                }`}
-                              />
-                              <span className="font-mono text-sm font-bold tracking-widest text-red-500/70">{t('live.offline')}</span>
-                            </>
-                          ) : (
-                            <Camera
-                              className={`text-cyan-500/20 ${
-                                gridLayout === '4x4' ? 'h-8 w-8' : gridLayout === '3x3' ? 'h-10 w-10' : 'h-12 w-12'
-                              }`}
-                            />
-                          )}
-                        </div>
-                      )}
-
-                      <div className="absolute left-0 right-0 top-0 bg-gradient-to-b from-black/80 to-transparent p-1.5">
-                        <div className="flex items-center justify-between gap-2">
-                          <div className="flex items-center gap-1.5">
-                            <div
-                              className={`h-2 w-2 rounded-full ${
-                                needsAttention
-                                  ? 'bg-red-500 animate-ping'
-                                  : currentStatus === 'online'
-                                    ? 'bg-green-500 animate-pulse shadow-lg shadow-green-500/50'
-                                    : currentStatus === 'offline'
-                                      ? 'bg-red-500'
-                                      : 'bg-amber-500'
-                              }`}
-                            />
-                            <span className="font-mono text-xs font-semibold text-white">{camera.id}</span>
-                            {needsAttention && (
-                              <span
-                                className={`rounded px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide animate-pulse ${severityTheme.badgeClass}`}
-                              >
-                                {severityTheme.label} ANOMALY
-                              </span>
-                            )}
-                            {!needsAttention && isAnalyzingNow && (
-                              <span className="rounded bg-cyan-600/90 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white animate-pulse">
-                                Scanning...
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="absolute bottom-0 left-0 right-0 bg-gradient-to-t from-black/90 via-black/75 to-transparent p-1.5">
-                        <div
-                          className={`mb-1 truncate rounded px-1.5 py-0.5 text-[10px] font-semibold ${severityTheme.gridOverlayBarClass}`}
-                          title={latestGroq?.summary || `${severityTheme.label}: ${camera.location}`}
-                        >
-                          <span className="mr-1 font-mono font-bold uppercase">
-                            [{severityTheme.label}]
-                          </span>
-                          {latestGroq ? (
-                            <>
-                              {latestGroq.title}
-                              {needsAttention && latestGroq.dispatchedOfficers?.length > 0
-                                ? ` • Dispatched ${latestGroq.dispatchedOfficers[0].unitId}`
-                                : ''}
-                            </>
-                          ) : needsAttention ? (
-                            `${camera.alertType || 'Anomaly'} detected`
-                          ) : (
-                            'No Anomaly — Monitoring'
-                          )}
-                        </div>
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="truncate text-xs font-medium text-white/80">{camera.location}</span>
-                          <span className="ml-1 font-mono text-xs text-cyan-400">
-                            {new Date().toLocaleTimeString('en-US', {
-                              hour: '2-digit',
-                              minute: '2-digit',
-                              second: '2-digit',
-                              hour12: false,
-                            })}
-                          </span>
-                        </div>
-                      </div>
-
-                      <div
-                        className="absolute inset-0 flex flex-wrap items-center justify-center gap-2 bg-black/70 p-2 opacity-0 transition-opacity duration-200 group-hover:opacity-100"
-                        onClick={(event) => event.stopPropagation()}
-                      >
-                        <Button
-                          size="sm"
-                          className="h-7 bg-blue-600 text-xs text-white shadow-lg hover:bg-blue-700"
-                          onClick={() => openCameraModal(camera, index)}
-                        >
-                          <Maximize2 className="mr-1 h-3 w-3" />
-                          Full Screen
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          className="h-7 border-cyan-500/50 text-xs text-cyan-400 shadow-lg hover:bg-cyan-500/10"
-                          onClick={() => handleScreenshot(camera)}
-                        >
-                          <CameraIcon className="mr-1 h-3 w-3" />
-                          Screenshot
-                        </Button>
-                        <Button
-                          size="sm"
-                          className="h-7 bg-green-600 text-xs text-white shadow-lg hover:bg-green-700"
-                          onClick={() => handleDownloadCamera(camera)}
-                        >
-                          <Download className="mr-1 h-3 w-3" />
-                          Download
-                        </Button>
-                      </div>
-
-                      {currentStatus === 'online' && (
-                        <div className="absolute right-1.5 top-1.5">
-                          <div className="flex items-center gap-1 rounded bg-red-600/90 px-1.5 py-0.5">
-                            <div className="h-1.5 w-1.5 animate-pulse rounded-full bg-white" />
-                            <span className="text-xs text-white">{t('live.recording')}</span>
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </motion.div>
+                    camera={camera}
+                    index={index}
+                    currentStatus={currentStatus}
+                    offlineMode={offlineMode}
+                    gridLayout={gridLayout}
+                    isSelected={selectedCamera === camera.id}
+                    isAnalyzingNow={analyzingCameraId === camera.id}
+                    latestGroq={latestGroq}
+                    tracking={effectiveTracking}
+                    offlineLabel={t('live.offline')}
+                    recordingLabel={t('live.recording')}
+                    onSelect={handleSelectCamera}
+                    onOpenModal={openCameraModal}
+                    onScreenshot={handleScreenshot}
+                    onDownload={handleDownloadCamera}
+                  />
                 );
               })}
             </div>

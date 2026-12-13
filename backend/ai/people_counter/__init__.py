@@ -5,6 +5,7 @@ from backend.ai.people_counter.yolov8 import (
     detect_vehicle_count,
     load_yolo_model,
     model_path,
+    track_video_objects,
 )
 
 __all__ = [
@@ -12,4 +13,5 @@ __all__ = [
     "detect_vehicle_count",
     "load_yolo_model",
     "model_path",
+    "track_video_objects",
 ]

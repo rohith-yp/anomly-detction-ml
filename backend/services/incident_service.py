@@ -169,6 +169,7 @@ def process_video(
                     "model": model,
                     "latency_ms": inference.get("latency_ms", 0),
                     "timestamp": inference.get("timestamp", 0),
+                    "tracking": inference.get("tracking"),
                     "last_update": time.time(),
                 },
             )
@@ -203,6 +204,7 @@ def process_video(
             "vehicle_confidence": inference.get("vehicle_confidence"),
             "vehicle_peak_count": inference.get("vehicle_peak_count"),
             "vehicle_unique_count": inference.get("vehicle_unique_count"),
+            "tracking": inference.get("tracking"),
             "error": error_message,
         }
     except Exception as exc:
@@ -223,5 +225,6 @@ def process_video(
             "auxiliary": [],
             "candidates": [],
             "detections": [],
+            "tracking": None,
             "error": str(exc),
         }
