@@ -84,6 +84,7 @@ export const HlsVideoPlayer = forwardRef<HTMLVideoElement, VideoProps>(function 
     <video
       ref={localRef}
       src={isHlsSource(src) ? undefined : appendMediaToken(src)}
+      crossOrigin="anonymous"
       autoPlay={autoPlay}
       muted={muted}
       playsInline={playsInline}

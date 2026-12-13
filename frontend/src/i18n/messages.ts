@@ -55,6 +55,7 @@ const en: MessageMap = {
   'theme.switchDark': 'Switch to dark mode',
 
   'nav.live': 'Live Monitor',
+  'nav.videoAnalysis': 'Video Analysis',
   'nav.liveDemo': 'Live Demo',
   'nav.incidents': 'Incidents',
   'nav.activeIncidents': 'Active Incidents',
@@ -965,6 +966,7 @@ const ar: MessageMap = {
   'theme.switchDark': 'التبديل إلى الوضع الداكن',
 
   'nav.live': 'المراقبة المباشرة',
+  'nav.videoAnalysis': 'تحليل الفيديو',
   'nav.liveDemo': 'عرض مباشر',
   'nav.incidents': 'الحوادث',
   'nav.activeIncidents': 'الحوادث النشطة',

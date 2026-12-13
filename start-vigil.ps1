@@ -302,11 +302,12 @@ $backendCmdParts = @("Set-Location '$projectRoot'") + $backendEnvLines + @(
 )
 $backendCmd = $backendCmdParts -join "; "
 
+$npmCmd = if ($env:OS -eq "Windows_NT" -and (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { "npm.cmd" } else { "npm" }
 $frontendCmd = @(
     "Set-Location '$frontendPath'",
     "`$env:VITE_API_BASE_URL='http://127.0.0.1:5000'",
     "Write-Host 'VIGIL Frontend ($Mode)' -ForegroundColor Green",
-    "npm run dev"
+    "$npmCmd run dev"
 ) -join "; "
 
 Write-Host "Launching backend window..." -ForegroundColor Cyan

@@ -415,4 +415,11 @@ if __name__ == "__main__":
     else:
         print("Simulator sources are disabled for this profile.")
     print("System ready")
-    socketio.run(app, host="0.0.0.0", port=5000, debug=False, use_reloader=False)
+    socketio.run(
+        app,
+        host="0.0.0.0",
+        port=5000,
+        debug=False,
+        use_reloader=False,
+        allow_unsafe_werkzeug=True,
+    )

@@ -5,12 +5,10 @@ import { Button } from './ui/button';
 import { Badge } from './ui/badge';
 import {
   Camera,
-  AlertCircle,
+  FileVideo,
   Settings,
-  Users,
   Activity,
   Bell,
-  FileText,
   LogOut,
   Volume2,
   VolumeX,
@@ -22,8 +20,6 @@ import {
   X,
   Wifi,
   WifiOff,
-  CalendarDays,
-  Shield
 } from 'lucide-react';
 import { useTheme } from './ThemeProvider';
 import { useI18n } from '../i18n/I18nProvider';
@@ -46,6 +42,7 @@ const AdminReports = lazy(() => import('./AdminReports').then((m) => ({ default:
 const DemoRequestsTab = lazy(() => import('./DemoRequestsTab').then((m) => ({ default: m.DemoRequestsTab })));
 const LiveDemoPanel = lazy(() => import('./LiveDemoPanel').then((m) => ({ default: m.LiveDemoPanel })));
 const IncidentDetailModal = lazy(() => import('./IncidentDetailModal').then((m) => ({ default: m.IncidentDetailModal })));
+const VideoAnalysisPage = lazy(() => import('./video-analysis/VideoAnalysisPage').then((m) => ({ default: m.VideoAnalysisPage })));
 
 import { StatusWidget } from './StatusWidget';
 import { getIncidentMeta, getIncidentToneStyles } from '../utils/incidentMeta';
@@ -91,7 +88,7 @@ export function ModernSecurityLayout({
 
   const handleIncidentReceived = useCallback((incidentId: string) => {
     setPendingIncidentId(incidentId);
-    onNavigate('incidents');
+    onNavigate('live');
   }, [onNavigate]);
 
   const {
@@ -142,9 +139,13 @@ export function ModernSecurityLayout({
     }
   }
 
-  // Calculate online cameras count
-  const onlineCamerasCount = Array.from(cameraStatuses.values()).filter((c: any) => c.status === 'online').length;
-  const totalCameras = cameraStatuses.size;
+  // Calculate online cameras count (excluding hidden/duplicate cameras from dashboard)
+  const hiddenDashboardCameras = new Set(['CAM-128', 'CAM-523', 'CAM-604']);
+  const visibleCameraEntries = Array.from(cameraStatuses.values()).filter(
+    (c: any) => !hiddenDashboardCameras.has(c.id),
+  );
+  const onlineCamerasCount = visibleCameraEntries.filter((c: any) => c.status === 'online').length;
+  const totalCameras = visibleCameraEntries.length;
 
   // Backend status logic
   const backendOnline = systemStatus === 'operational';
@@ -186,7 +187,7 @@ export function ModernSecurityLayout({
 
   // Only count truly "active" (unhandled) incidents for alerts
   const unhandledIncidents = activeIncidents.filter((i: any) => i.status === 'detected' || i.status === 'active');
-  const activeAlerts = unhandledIncidents.length;
+  void unhandledIncidents;
 
   // Filter incidents for "My Dispatches" tab.
   // Split into active assigned work vs closed incidents tied to the signed-in responder.
@@ -298,38 +299,13 @@ export function ModernSecurityLayout({
   }, [isNotificationsOpen]);
 
 
-  // Navigation items based on role
+  // Navigation items: Admin-only Live Monitor + Video Analysis + Cameras Settings
   const getNavItems = () => {
-    const adminItems = [
-      { id: 'live', label: t('nav.live'), icon: Camera, badge: null },
-      { id: 'live-demo', label: t('nav.liveDemo'), icon: Volume2, badge: null },
-      { id: 'incidents', label: t('nav.incidents'), icon: AlertCircle, badge: activeAlerts },
-      { id: 'active-dispatches', label: t('nav.activeDispatches'), icon: Shield, badge: activeDispatches.length },
-      { id: 'cameras', label: t('nav.cameras'), icon: Settings, badge: null },
-      { id: 'users', label: t('nav.users'), icon: Users, badge: null },
-      { id: 'demos', label: t('nav.demos'), icon: CalendarDays, badge: null },
-      { id: 'reports', label: t('nav.reports'), icon: FileText, badge: null },
-      { id: 'health', label: t('nav.health'), icon: Activity, badge: null },
+    return [
+      { id: 'live', label: t('nav.live'), icon: Camera, badge: null as number | null },
+      { id: 'video-analysis', label: t('nav.videoAnalysis'), icon: FileVideo, badge: null as number | null },
+      { id: 'cameras', label: t('nav.cameras'), icon: Settings, badge: null as number | null },
     ];
-
-    const officerItems = [
-      { id: 'live', label: t('nav.live'), icon: Camera, badge: null },
-      { id: 'incidents', label: t('nav.activeIncidents'), icon: AlertCircle, badge: activeAlerts },
-      { id: 'active-dispatches', label: t('nav.activeDispatches'), icon: Shield, badge: activeDispatches.length },
-      { id: 'cameras', label: t('nav.cameras'), icon: Settings, badge: null },
-      { id: 'users', label: t('nav.users'), icon: Users, badge: null },
-      { id: 'reports', label: t('nav.reports'), icon: FileText, badge: null },
-    ];
-
-    const authorityItems = [
-      { id: 'live', label: t('nav.live'), icon: Camera, badge: null },
-      { id: 'incidents', label: t('nav.incidents'), icon: AlertCircle, badge: activeAlerts },
-      { id: 'my-dispatches', label: t('nav.myDispatches'), icon: Shield, badge: myActiveDispatches.length },
-    ];
-
-    if (role === 'admin') return adminItems;
-    if (role === 'officer') return officerItems;
-    return authorityItems;
   };
 
   const navItems = getNavItems();
@@ -349,9 +325,9 @@ export function ModernSecurityLayout({
 
   return (
     <AnimatedBackgroundBeams mode={theme === 'dark' ? 'dark' : 'light'}>
-      <div className={`min-h-screen bg-transparent relative overflow-hidden`}>
+      <div className={`min-h-screen xl:h-screen bg-transparent relative overflow-x-hidden xl:overflow-hidden`}>
         {/* Content Layer - needs z-index to be above animated background */}
-        <div className="relative z-10">
+        <div className="relative z-10 flex min-h-screen xl:h-full flex-col">
           {/* Backend unreachable banner — prevents judges from thinking the
               app is broken when the backend is just offline. Only shown when
               systemStatus reports offline AND offlineMode wasn't explicitly
@@ -374,8 +350,8 @@ export function ModernSecurityLayout({
             </div>
           )}
           {/* Top Header - Professional Command Center Style */}
-          <header className={`border-b ${vigilClasses.border} bg-white/80 dark:bg-black/40 backdrop-blur-xl sticky top-0 z-50`}>
-            <div className="px-4 sm:px-6 py-3">
+          <header className={`shrink-0 border-b ${vigilClasses.border} bg-white/80 dark:bg-black/40 backdrop-blur-xl sticky top-0 z-50`}>
+            <div className="px-4 sm:px-6 py-2">
               <div className="flex items-center justify-between">
                 {/* Left: Logo and Title */}
                 <div className="flex items-center gap-4">
@@ -656,19 +632,6 @@ export function ModernSecurityLayout({
                             )}
                           </div>
 
-                          <div className="px-4 py-2 border-t border-gray-200/70 dark:border-gray-700/60">
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              className="w-full text-xs"
-                              onClick={() => {
-                                setIsNotificationsOpen(false);
-                                onNavigate('incidents');
-                              }}
-                            >
-                              {t('header.viewAllIncidents')}
-                            </Button>
-                          </div>
                         </motion.div>
                       )}
                     </AnimatePresence>
@@ -765,7 +728,7 @@ export function ModernSecurityLayout({
             {/* Horizontal Navigation Tabs */}
             <div className={`border-t ${vigilClasses.border} bg-gray-100/50 dark:bg-black/20`}>
               <div className="px-4 sm:px-6">
-                <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide py-2">
+                <div className="flex items-center gap-1 overflow-x-auto scrollbar-hide py-1.5">
                   {navItems.map((item) => {
                     const Icon = item.icon;
                     const isActive = currentView === item.id;
@@ -800,44 +763,16 @@ export function ModernSecurityLayout({
           </header>
 
           {/* Main Content Area */}
-          <main className="p-4 sm:p-6 overflow-y-auto max-h-[calc(100vh-140px)]">
+          <main
+            className={
+              currentView === 'live'
+                ? 'p-2 sm:px-3 sm:py-2 flex-1 min-h-0 flex flex-col overflow-y-auto xl:overflow-hidden'
+                : 'p-4 sm:p-6 flex-1 min-h-0 overflow-y-auto'
+            }
+          >
             <Suspense fallback={<div className="py-16 text-center text-sm text-muted-foreground">Loading…</div>}>
             {currentView === 'live' && (
-              <>
-                {role === 'admin' && (
-                  <button
-                    type="button"
-                    onClick={() => onNavigate('live-demo')}
-                    className="group relative mb-6 block w-full overflow-hidden rounded-2xl border border-blue-500/40 bg-gradient-to-r from-blue-600/15 via-blue-500/10 to-cyan-500/15 p-5 text-left shadow-lg shadow-blue-500/10 transition hover:from-blue-600/25 hover:to-cyan-500/25"
-                  >
-                    <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="flex items-center gap-4">
-                        <div className="flex h-12 w-12 items-center justify-center rounded-full bg-blue-500/20 ring-1 ring-blue-400/40">
-                          <Camera className="h-6 w-6 text-blue-400" />
-                        </div>
-                        <div>
-                          <div className="text-xs uppercase tracking-widest text-blue-700 dark:text-blue-300">
-                            {t('live.demoBadge')}
-                          </div>
-                          <div className="mt-0.5 text-lg font-bold text-slate-900 dark:text-white">
-                            {t('live.demoHeadline')}
-                          </div>
-                          <div className="mt-1 text-xs text-slate-600 dark:text-blue-100/80">
-                            {t('live.demoSub')}
-                          </div>
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-2 self-end sm:self-center">
-                        <span className="rounded-full bg-blue-600 px-3 py-1.5 text-xs font-bold uppercase tracking-wide text-white group-hover:bg-blue-700">
-                          {t('live.launchDemo')}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="pointer-events-none absolute inset-0 -translate-x-full bg-gradient-to-r from-transparent via-white/5 to-transparent transition-transform duration-700 group-hover:translate-x-full" />
-                  </button>
-                )}
-                <DVRCameraGrid role={role} />
-              </>
+              <DVRCameraGrid role={role} />
             )}
             {currentView === 'incidents' && (
               <IncidentsView
@@ -881,6 +816,7 @@ export function ModernSecurityLayout({
             )}
             {currentView === 'users' && <UserManagement />}
             {currentView === 'cameras' && <CameraManagement />}
+            {currentView === 'video-analysis' && role === 'admin' && <VideoAnalysisPage />}
             {currentView === 'reports' && (role === 'security' ? <OfficerReports /> : <AdminReports />)}
             {currentView === 'demos' && role === 'admin' && <DemoRequestsTab />}
             {currentView === 'live-demo' && role === 'admin' && <LiveDemoPanel />}
@@ -912,8 +848,8 @@ export function ModernSecurityLayout({
             )
           }
 
-          {/* Status Widget - Fixed Bottom Right */}
-          <StatusWidget />
+          {/* Status Widget - Fixed Bottom Right (hidden on live view so side panel fits cleanly) */}
+          {currentView !== 'live' && <StatusWidget />}
         </div >
       </div >
     </AnimatedBackgroundBeams >

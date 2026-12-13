@@ -4,7 +4,7 @@ import { Input } from './ui/input';
 import { Label } from './ui/label';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from './ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from './ui/tabs';
-import { Shield, Eye, Lock } from 'lucide-react';
+import { Shield } from 'lucide-react';
 import { toast } from 'sonner';
 import { VigilLogo } from './VigilLogo';
 import { ThemeToggle } from './ThemeToggle';
@@ -25,17 +25,11 @@ interface LoginRuntimeConfig {
 }
 
 export function LoginScreen({ onLogin }: LoginScreenProps) {
-  const [roleTab, setRoleTab] = useState<UserRole>('officer');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const { theme } = useTheme();
   const { t, locale, setLocale } = useI18n();
   const [modal, setModal] = useState<null | 'about' | 'help' | 'more'>(null);
-  
-  const [isSignUpToggle, setIsSignUpToggle] = useState(false);
-  const [signupName, setSignupName] = useState('');
-  const [signupPhone, setSignupPhone] = useState('');
-  const [signupConfirmPassword, setSignupConfirmPassword] = useState('');
   const [runtimeConfig, setRuntimeConfig] = useState<LoginRuntimeConfig>({
     runtimeMode: 'customer_local',
     selfRegisterEnabled: false,
@@ -65,9 +59,6 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
           runtimeMode,
           selfRegisterEnabled,
         });
-        if (!selfRegisterEnabled) {
-          setIsSignUpToggle(false);
-        }
       } catch {
         // Keep conservative defaults when runtime config cannot be fetched.
       }
@@ -80,16 +71,8 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
     };
   }, []);
 
-  const canSelfRegister = runtimeConfig.selfRegisterEnabled;
   const isDemoMode = runtimeConfig.runtimeMode === 'demo_local';
   const modeLabel = runtimeConfig.runtimeMode;
-
-  const handleTabChange = (role: string) => {
-    const nextRole = role as UserRole;
-    setRoleTab(nextRole);
-    setPassword('');
-    setSignupConfirmPassword('');
-  };
 
   const handleLogin = async (role: UserRole) => {
     if (!email || !password) {
@@ -119,73 +102,6 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
       }
     } catch (error) {
       toast.error((error as Error).message || t('login.failed'));
-    }
-  };
-
-  const handleSignup = async (role: UserRole) => {
-    if (role === 'admin') return;
-    if (!canSelfRegister) {
-      toast.error(t('login.publicSignupDisabled'));
-      setIsSignUpToggle(false);
-      return;
-    }
-    const normalizedEmail = email.trim().toLowerCase();
-    const normalizedPassword = password.trim();
-    const normalizedConfirmPassword = signupConfirmPassword.trim();
-    const normalizedName = signupName.trim();
-
-    if (!normalizedEmail || !normalizedPassword || !normalizedConfirmPassword || !normalizedName) {
-      toast.error(t('login.fillSignup'));
-      return;
-    }
-
-    if (normalizedPassword.length < 6) {
-      toast.error(t('login.passwordTooShort'));
-      return;
-    }
-
-    if (normalizedPassword !== normalizedConfirmPassword) {
-      toast.error(t('login.passwordsMismatch'));
-      return;
-    }
-
-    try {
-      const response = await fetch(apiUrl('/auth/register'), {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ email: normalizedEmail, password: normalizedPassword, role, name: normalizedName, phone: signupPhone.trim() })
-      });
-      const data = await response.json();
-      if (response.ok) {
-        const loginResponse = await fetch(apiUrl('/auth/login'), {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ email: normalizedEmail, password: normalizedPassword, role })
-        });
-        const loginData = await loginResponse.json();
-        if (loginResponse.ok && loginData.token) {
-          localStorage.setItem('authToken', loginData.token);
-          localStorage.setItem('userRole', loginData.role || role);
-          if (loginData.user) {
-            localStorage.setItem('userName', loginData.user);
-          }
-          if (loginData.user_id) {
-            localStorage.setItem('userId', loginData.user_id);
-          }
-          toast.success(t('login.accountCreated', { role: loginData.role || role }));
-          onLogin(loginData.role || role, loginData.user || normalizedName, loginData.user_id || undefined);
-          return;
-        }
-
-        toast.success(t('login.accountCreatedManual'));
-        setIsSignUpToggle(false);
-        setPassword('');
-        setSignupConfirmPassword('');
-      } else {
-        toast.error(data.error || t('login.signupFailed'));
-      }
-    } catch (error) {
-      toast.error(t('login.signupNetworkError'));
     }
   };
 
@@ -233,115 +149,35 @@ export function LoginScreen({ onLogin }: LoginScreenProps) {
           <Card className="border-gray-200 dark:border-gray-800 bg-white/80 dark:bg-[#13182b]/80 backdrop-blur-xl shadow-2xl">
             <CardHeader>
               <CardTitle className="text-gray-900 dark:text-white text-2xl md:text-3xl font-bold text-center w-full">
-                {isSignUpToggle ? t('common.signUp') : t('common.signIn')}
+                {t('common.signIn')}
               </CardTitle>
               <CardDescription className="text-center w-full">
-                {isSignUpToggle
-                  ? t('login.signUpPrompt')
-                  : !isDemoMode
+                {!isDemoMode
                   ? t('login.modeSignIn', { mode: modeLabel })
                   : t('login.signInPrompt')}
               </CardDescription>
             </CardHeader>
             <CardContent>
-              <Tabs defaultValue="officer" value={roleTab} onValueChange={handleTabChange} className="w-full">
-                <TabsList className={`grid w-full ${isSignUpToggle ? 'grid-cols-2' : 'grid-cols-3'} bg-gray-100 dark:bg-[#0a0e1a]`}>
-                  <TabsTrigger value="officer" className="data-[state=active]:bg-blue-500 dark:data-[state=active]:bg-cyan-500 data-[state=active]:text-white">
-                    {t('role.officer')}
+              <Tabs defaultValue="admin" value="admin" className="w-full">
+                <TabsList className="grid w-full grid-cols-1 bg-gray-100 dark:bg-[#0a0e1a]">
+                  <TabsTrigger value="admin" className="data-[state=active]:bg-blue-500 dark:data-[state=active]:bg-cyan-500 data-[state=active]:text-white">
+                    {t('role.admin')}
                   </TabsTrigger>
-                  <TabsTrigger value="security" className="data-[state=active]:bg-blue-500 dark:data-[state=active]:bg-cyan-500 data-[state=active]:text-white">
-                    {t('role.security')}
-                  </TabsTrigger>
-                  {!isSignUpToggle && (
-                    <TabsTrigger value="admin" className="data-[state=active]:bg-blue-500 dark:data-[state=active]:bg-cyan-500 data-[state=active]:text-white">
-                      {t('role.admin')}
-                    </TabsTrigger>
-                  )}
                 </TabsList>
 
                 <TabsContent value="admin" className="space-y-4">
-                  {isSignUpToggle && roleTab === 'admin' ? (
-                    <div className="text-center text-red-500 py-4 font-medium">
-                      {t('login.adminSignupForbidden')}
-                    </div>
-                  ) : (
-                    <LoginForm
-                      role="admin"
-                      isSignUp={isSignUpToggle}
-                      name={signupName}
-                      phone={signupPhone}
-                      onNameChange={setSignupName}
-                      onPhoneChange={setSignupPhone}
-                      confirmPassword={signupConfirmPassword}
-                      onConfirmPasswordChange={setSignupConfirmPassword}
-                      icon={<Shield className="w-5 h-5" />}
-                      email={email}
-                      password={password}
-                      onEmailChange={setEmail}
-                      onPasswordChange={setPassword}
-                      onSubmit={() => isSignUpToggle ? handleSignup('admin') : handleLogin('admin')}
-                    />
-                  )}
-                </TabsContent>
-                <TabsContent value="officer" className="space-y-4">
                   <LoginForm
-                    role="officer"
-                    isSignUp={isSignUpToggle}
-                    name={signupName}
-                    phone={signupPhone}
-                    onNameChange={setSignupName}
-                    onPhoneChange={setSignupPhone}
-                    confirmPassword={signupConfirmPassword}
-                    onConfirmPasswordChange={setSignupConfirmPassword}
-                    icon={<Eye className="w-5 h-5" />}
+                    role="admin"
+                    isSignUp={false}
+                    icon={<Shield className="w-5 h-5" />}
                     email={email}
                     password={password}
                     onEmailChange={setEmail}
                     onPasswordChange={setPassword}
-                    onSubmit={() => isSignUpToggle ? handleSignup('officer') : handleLogin('officer')}
-                  />
-                </TabsContent>
-                <TabsContent value="security" className="space-y-4">
-                  <LoginForm
-                    role="security"
-                    isSignUp={isSignUpToggle}
-                    name={signupName}
-                    phone={signupPhone}
-                    onNameChange={setSignupName}
-                    onPhoneChange={setSignupPhone}
-                    confirmPassword={signupConfirmPassword}
-                    onConfirmPasswordChange={setSignupConfirmPassword}
-                    icon={<Lock className="w-5 h-5" />}
-                    email={email}
-                    password={password}
-                    onEmailChange={setEmail}
-                    onPasswordChange={setPassword}
-                    onSubmit={() => isSignUpToggle ? handleSignup('security') : handleLogin('security')}
+                    onSubmit={() => handleLogin('admin')}
                   />
                 </TabsContent>
               </Tabs>
-              {canSelfRegister ? (
-                <div className="mt-4 text-center">
-                  <button
-                    type="button"
-                    className="text-sm border-none bg-transparent hover:underline text-blue-500 dark:text-cyan-400 focus:outline-none cursor-pointer p-0"
-                    onClick={() => {
-                      const newToggleState = !isSignUpToggle;
-                      setIsSignUpToggle(newToggleState);
-                      setSignupConfirmPassword('');
-                      if (newToggleState && roleTab === 'admin') {
-                        handleTabChange('officer');
-                      }
-                    }}
-                  >
-                    {isSignUpToggle ? t('login.alreadyHaveAccount') : t('login.dontHaveAccount')}
-                  </button>
-                </div>
-              ) : (
-                <p className="mt-4 text-center text-sm text-gray-600 dark:text-gray-400">
-                  {t('login.signUpDisabled', { mode: modeLabel })}
-                </p>
-              )}
             </CardContent>
           </Card>
 

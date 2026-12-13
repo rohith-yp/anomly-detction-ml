@@ -159,8 +159,9 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 Write-Host "Installing frontend dependencies..." -ForegroundColor Cyan
+$npmCmd = if ($env:OS -eq "Windows_NT" -and (Get-Command npm.cmd -ErrorAction SilentlyContinue)) { "npm.cmd" } else { "npm" }
 Push-Location $frontendPath
-npm install
+& $npmCmd install
 $npmExit = $LASTEXITCODE
 Pop-Location
 if ($npmExit -ne 0) {

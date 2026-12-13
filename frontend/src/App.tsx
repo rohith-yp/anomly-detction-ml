@@ -103,14 +103,14 @@ function SecurityApp() {
 
         if (
           token &&
-          savedRole &&
+          savedRole === 'admin' &&
           persistedSession?.authenticated === true &&
           savedBootId &&
           bootId &&
           savedBootId === bootId
         ) {
-          setCurrentRole(savedRole);
-          setUserName(savedName || 'Team Member');
+          setCurrentRole('admin');
+          setUserName(savedName || 'Admin User');
           setUserId(savedUserId || '');
           setIsAuthenticated(true);
         } else {

@@ -1,82 +1,147 @@
-# VIGIL
+# VIGIL — AI Surveillance & Incident Monitoring Platform
 
-VIGIL is a local-first, AI-powered surveillance stack that turns ordinary camera
-feeds into real-time safety alerts. It runs four detectors — **violence**,
-**crash**, **people counting**, and **fire** — over live or recorded video,
-captures incident evidence, and surfaces everything through an operator web UI.
+VIGIL is a local-first, AI-powered surveillance platform that monitors live and recorded camera feeds, detects safety incidents (**violence**, **vehicle crashes**, **fire/smoke**, and **people/vehicle counts**), highlights priority cameras, dispatches nearby responder units, announces alerts via browser text-to-speech (TTS), and exports structured reports.
 
-- **Backend** — Flask app at `backend/app.py` with a model registry that drives
-  all detectors through one inference path.
-- **Frontend** — React/Vite single-page app in `frontend/`, including a live
-  webcam detection demo and multi-language (i18n) UI.
-- **Media pipeline** — FFmpeg-managed sources with HLS playback, bundled demo
-  videos, and stored incident evidence artifacts.
-- **Persistence** — SQLAlchemy models with **Alembic** migrations (SQLite for
-  demos, PostgreSQL for customer/production).
-- **Deployment** — Dockerized backend + frontend with `docker compose`, plus an
-  AWS ECS task-definition example and an image-push helper.
+## What is included
 
-## Getting the code (Git LFS)
+- **Backend (`backend/`)** — Flask + Flask-SocketIO API at `backend/app.py` with trained PyTorch and YOLOv8 detectors (`Violence.pt`, `mobilenetv2_lstm_finetuned.pt`, `fire_detector_yolo.pt`, `yolov8n.pt`) orchestrated through `backend/ai/model_registry_service.py`.
+- **Frontend (`frontend/`)** — React + TypeScript + Vite Admin dashboard featuring:
+  - **Live Monitor** — Single-screen split view with live camera feeds, continuous hybrid full-video + Groq vision/text incident monitoring, glowing red attention borders, automatic nearby officer dispatch, browser TTS voice alerts, and **Analyser / Report / Download** tabs (PDF, CSV, JSON, TXT).
+  - **Video Analysis** — Dedicated external footage upload interface (`MP4`, `AVI`, `MOV`, `MKV`), local object-URL preview, `Violence.pt` (`MobileNetV2_BiLSTM_Attn`) target specification, segment timeline, and human-in-the-loop administrator approval workflow (frontend module ready for backend upload-job integration).
+  - **Cameras** — Camera catalog, stream binding, and per-camera detection profile configuration (`violence`, `crash`, `fire`, `all`).
+- **Media pipeline** — FFmpeg-managed sources, bundled demo videos, and evidence storage.
+- **Persistence** — SQLAlchemy models with **Alembic** migrations (`runtime/vigil.db` SQLite for local/demo runs, PostgreSQL for production).
 
-Model weights and demo media are stored with **Git LFS**, so install it once and
-**clone** the repo (don't use GitHub's "Download ZIP" — that yields LFS pointer
-files, not the real weights/videos):
+---
 
-```bash
+## Prerequisites & Required Versions
+
+Install these tools before setting up the project:
+
+| Tool | Required Version | Notes |
+| --- | --- | --- |
+| **Python** | **3.11.x (recommended `3.11.9`)** | Supports `3.10–3.12`. **Do NOT use Python 3.13 or 3.14** — pinned packages (`torch==2.3.1`, `numpy==1.26.4`, `decord==0.6.0`) do not have compatible wheels for 3.13/3.14. |
+| **Node.js & npm** | **Node 20+ (tested on `v24.18.0` / `npm 11.16.0`)** | On Windows PowerShell with `RemoteSigned` policy, use `npm.cmd` (or the provided PowerShell scripts, which call `npm.cmd` automatically). |
+| **FFmpeg** | **Any recent build on `PATH`** | Verified with FFmpeg 9.0 (`ffmpeg -version`). |
+| **Git LFS** | **Latest** | Required so model weights (`.pt`) and demo videos (`.mp4`) download instead of pointer files. |
+
+---
+
+## Step 1 — Clone the Repository (with Git LFS)
+
+```powershell
 git lfs install
-git clone https://github.com/AAA2026/VIGIL.git
-# already cloned without LFS? fetch the binaries:
+git clone https://github.com/rohith-yp/anomly-detction-ml.git
+cd anomly-detction-ml
 git lfs pull
 ```
 
-## Quick start with Docker
+> Do not use GitHub's "Download ZIP" button — ZIP archives omit Git LFS model weights and demo videos.
 
-The fastest way to run the full stack:
+---
 
-```bash
-cp .env.example .env          # fill in AUTH_SECRET_KEY, DB settings, etc.
-docker compose up --build
+## Step 2 — Create a Python 3.11 Virtual Environment
+
+Create `.venv` explicitly with **Python 3.11** (critical if Python 3.13/3.14 is your system default):
+
+```powershell
+py -3.11 -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python --version   # should print Python 3.11.x
 ```
 
-- Frontend: http://localhost:3000
-- Backend API: http://127.0.0.1:5000
+*(macOS / Linux: `python3.11 -m venv .venv && source .venv/bin/activate`)*
 
-## Run from source
+---
 
-### Backend
+## Step 3 — Configure Your Groq API Key
 
-```bash
-pip install -r requirements.txt
-alembic upgrade head           # bring the database to the current schema
-python -m backend.app
+Create `frontend/.env.local` from the example template and add your Groq API key (`gsk_...`):
+
+```powershell
+Copy-Item frontend\.env.example frontend\.env.local
 ```
 
-### Frontend
+Open `frontend/.env.local` and set:
 
-```bash
-cd frontend
-npm install
-npm run dev
+```env
+VITE_GROQ_API_KEY=gsk_your_actual_groq_api_key_here
+VITE_API_BASE_URL=http://127.0.0.1:5000
 ```
 
-Default demo/dev SQLite database: `runtime/vigil.db`.
+> `frontend/.env.local` is listed in `.gitignore` and is never committed. Once you place your key in `frontend/.env.local`, the web app picks it up automatically on startup with no UI key-entry step needed.
 
-## Run modes
+---
 
-- **`demo_local`** — demo toggles enabled; may generate a temporary `AUTH_SECRET_KEY`.
-- **`customer_local`** — demo toggles disabled; requires a real `AUTH_SECRET_KEY`
-  (≥16 non-placeholder characters) and a PostgreSQL `DATABASE_URL`; refuses
-  ephemeral auth secrets.
-- **`pi_lite`** — non-demo, lightweight control-plane profile for local or
-  edge-style runs; SQLite by default, simulator disabled unless enabled.
+## Step 4 — Run the Application
 
-### Windows fast start (PowerShell)
+### Option A: One-Command Windows Start (Recommended)
+
+From the repository root:
 
 ```powershell
 .\start-vigil.ps1 -Mode demo_local
 ```
 
-For a customer-style local run with PostgreSQL:
+This automatically:
+1. Installs backend dependencies into `.venv` (`pip install -r requirements.txt`)
+2. Installs frontend dependencies (`npm.cmd install` in `frontend/`)
+3. Runs preflight checks (`python -m scripts.preflight run --mode demo_local`)
+4. Runs Alembic database migrations (`alembic upgrade head`)
+5. Seeds the demo Admin account
+6. Opens the Backend (`http://127.0.0.1:5000`) and Frontend (`http://localhost:3000`) in separate windows
+
+On subsequent runs (after dependencies and migrations are already installed), start faster with:
+
+```powershell
+.\start-vigil.ps1 -Mode demo_local -SkipBootstrap
+```
+
+### Option B: Manual Two-Terminal Start
+
+**First-time setup:**
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m scripts.demo_data --mode demo_local seed
+cd frontend
+npm.cmd install
+cd ..
+```
+
+**Terminal 1 — Backend API (`http://127.0.0.1:5000`):**
+
+```powershell
+$env:VIGIL_MODE = "demo_local"
+.\.venv\Scripts\python.exe -m backend.app
+```
+
+**Terminal 2 — Frontend UI (`http://localhost:3000`):**
+
+```powershell
+cd frontend
+$env:VITE_API_BASE_URL = "http://127.0.0.1:5000"
+npm.cmd run dev
+```
+
+---
+
+## Step 5 — Open & Sign In
+
+- **Web App UI:** http://localhost:3000 *(always open port `3000` — port `5000` is the API-only backend)*
+- **Backend Health Check:** http://127.0.0.1:5000/api/health
+- **Demo Admin Login:** `admin@vigil.com` / `admin123`
+
+---
+
+## Run Modes
+
+- **`demo_local`** — Local SQLite database (`runtime/vigil.db`), bundled camera demo feeds enabled, temporary `AUTH_SECRET_KEY` generated if omitted, seeds `admin@vigil.com` (`admin123`).
+- **`customer_local`** — Production-style profile; requires a persistent `AUTH_SECRET_KEY` (≥16 non-placeholder characters) and a PostgreSQL `DATABASE_URL`.
+- **`pi_lite`** — Lightweight local/edge profile using SQLite with simulator disabled by default.
+
+For a `customer_local` run with PostgreSQL:
 
 ```powershell
 $env:AUTH_SECRET_KEY = python -c "import secrets; print(secrets.token_hex(32))"
@@ -84,38 +149,31 @@ $env:DATABASE_URL = "postgresql://<db_user>:<db_password>@127.0.0.1:5432/vigil"
 .\start-vigil.ps1 -Mode customer_local -SyncDefaultUsers
 ```
 
-`-SyncDefaultUsers` installs the supported local pilot accounts:
+---
 
-- `admin@vigil.com` / `admin123`
-- `officer@vigil.com` / `officer123`
-- `security@vigil.com` / `security123`
+## Quick Start with Docker
 
-## Detectors
+```bash
+cp .env.example .env                    # fill in AUTH_SECRET_KEY and DB settings
+cp frontend/.env.example frontend/.env.local  # add VITE_GROQ_API_KEY
+docker compose up --build
+```
 
-| Detector       | Model            | Purpose                                  |
-| -------------- | ---------------- | ---------------------------------------- |
-| `violence`     | sequence model   | Detect violent activity in a clip        |
-| `crash`        | sequence model   | Detect vehicle/impact crashes            |
-| `people_count` | YOLOv8           | Count people in frame                    |
-| `fire`         | YOLOv8           | Detect fire/smoke                        |
+- Frontend: http://localhost:3000
+- Backend API: http://127.0.0.1:5000
 
-All four are loaded and orchestrated through `backend/ai/model_registry_service.py`.
-The shipped model weights **are committed** (see `.gitignore` allowlist), so a
-fresh clone runs out-of-the-box with no extra download step.
+---
 
-> **Crash detector caveat.** The current crash model is miscalibrated (it scores
-> some violence footage higher than real crashes), so it is **hard gated**: a
-> crash incident is only raised on a crash-profile camera, when the violence
-> model did not fire on the same clip, and crash confidence clears
-> `CRASH_HEADLINE_MIN_CONFIDENCE`. The orchestrator also emits a single incident
-> per clip (`SINGLE_INCIDENT_PER_CLIP`), so a violence clip never also files a
-> phantom crash. Tune/disable via the env vars in `.env.example`; retraining the
-> crash model is the real fix.
+## Detectors & Model Weights
 
-### Model weights
+| Detector | Model | Purpose |
+| --- | --- | --- |
+| `violence` | `MobileNetV2_BiLSTM_Attn` (`Violence.pt`) | Detect violent activity (`16` frames @ `224×224`, threshold `0.44`) |
+| `crash` | MobileNetV2-LSTM (`mobilenetv2_lstm_finetuned.pt`) | Detect vehicle/impact crashes |
+| `people_count` | YOLOv8 (`yolov8n.pt`) | Count people in frame |
+| `fire` | YOLOv8 (`fire_detector_yolo.pt`) | Detect fire/smoke |
 
-These artifacts are **committed to the repo**, so cloning/downloading `main` is
-enough to run the full stack — no separate weight download:
+Shipped weights are tracked via Git LFS:
 
 ```
 backend/models/Violence.pt
@@ -125,67 +183,40 @@ backend/models/fire_detector_yolo.pt
 backend/ai/crash_detector/mobilenetv2_lstm_finetuned.pt
 ```
 
-The backend image bakes them in and **fails the build** if any are missing
-(`--build-arg REQUIRE_MODELS=0` to skip when mounting from EFS instead). If you
-swap in your own weights, keep the same paths. `customer_local` refuses to boot
-if an **enabled** detector's artifact cannot load, so problems fail fast and loud.
+> **Crash detector caveat.** The current crash model can score some violence clips high, so crash incidents are gated in `backend/config.py` (`SINGLE_INCIDENT_PER_CLIP`, `CRASH_GATE_REQUIRE_PROFILE`, `CRASH_HEADLINE_MIN_CONFIDENCE`).
 
-## Database migrations
+---
 
-Schema changes are managed with Alembic:
+## Tests & Verification
 
-```bash
-alembic upgrade head      # apply all migrations
-alembic revision -m "..." # create a new migration
+```powershell
+# Backend tests (75 tests)
+.\.venv\Scripts\python.exe -m pytest
+
+# Frontend typecheck, tests, and build
+cd frontend
+npm.cmd run typecheck
+.\node_modules\.bin\vitest.cmd run src/components/video-analysis/VideoAnalysisPage.test.tsx src/utils/groqReporter.test.ts
+npm.cmd run build
 ```
 
-## AWS deployment
+---
 
-`aws/ecs-task-definition.example.json` and `scripts/aws-push-images.sh` provide a
-starting point for deploying the backend and frontend images to AWS ECS. Copy the
-example task definition, fill in your account ID, region, and image URIs, then push
-images with the helper script.
+## AWS / Production Deployment Notes
 
-### ⚠️ Single-instance constraint (run exactly one backend task)
+- `aws/ecs-task-definition.example.json` and `scripts/aws-push-images.sh` provide ECS deployment starting points.
+- **Single-instance constraint:** Run exactly one backend task (`desired count = 1`, `gunicorn --workers 1`) because rate-limiting, detection smoothing, and SocketIO (`async_mode="threading"`) state are process-local.
+- Terminate TLS at the ALB, protect `/metrics` with `METRICS_TOKEN` or admin auth, and set `TRUSTED_PROXY_COUNT` appropriately.
 
-The backend keeps several pieces of state **in-process**, so it must run as a
-**single instance** — set the ECS service **desired count to 1 with no
-autoscaling**, and keep gunicorn at `--workers 1` (scale with `--threads`, not
-`--workers`). Running two or more tasks/workers breaks:
+---
 
-- **Login + demo-booking rate limiting** (`backend/utils/rate_limit.py`) — each
-  process has its own counters, so limits multiply per task.
-- **Detection smoothing** (`backend/utils/smoothing.py`) — per-camera rolling
-  windows are process-local.
-- **Realtime fan-out** — SocketIO uses `async_mode="threading"` with no message
-  queue, so events emitted by one task don't reach clients on another.
-
-To scale horizontally later, move rate-limit + smoothing state to Redis and add a
-SocketIO Redis message queue; only then raise the task/worker count.
-
-The edge config also matters for security:
-
-- Terminate **TLS at the ALB** and add HSTS/CSP there (the SPA is served by nginx
-  without those headers).
-- Block public access to **`/metrics`** at the ALB/security group (it also
-  requires `METRICS_TOKEN` or admin auth now — see `.env.example`).
-- Set **`TRUSTED_PROXY_COUNT`** to the number of proxies in front of the backend
-  (ALB → nginx → backend = `2`) so client-IP rate limiting isn't spoofable.
-
-## Tests
-
-```bash
-python -m pytest                 # backend test suite
-cd frontend && npm run test      # frontend tests
-```
-
-## Repository layout
+## Repository Layout
 
 ```
 backend/      Flask app, AI detectors, services, API routes
-frontend/     React/Vite SPA (operator UI + live demo)
-alembic/      database migrations
-aws/          deployment examples
-scripts/      bootstrap, runtime, benchmarking, and ops helpers
-tests/        backend test suite
+frontend/     React/TypeScript/Vite Admin UI (Live Monitor, Video Analysis, Cameras)
+alembic/      Database migrations
+aws/          ECS deployment examples
+scripts/      Bootstrap, preflight, runtime, and ops helpers
+tests/        Backend pytest suite
 ```
